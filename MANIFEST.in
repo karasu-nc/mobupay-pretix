@@ -1,0 +1,5 @@
+recursive-include pretix_mobupay/static *
+recursive-include pretix_mobupay/templates *
+recursive-include pretix_mobupay/locale *
+include LICENSE
+include README.md

@@ -1,0 +1,608 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-10-19 22:47+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: apps.py payment.py
+msgid "Mobupay"
+msgstr ""
+
+#: apps.py
+msgid ""
+"Accept card payments in XPF and EUR with Mobupay, in New Caledonia and the "
+"Pacific. Your customers pay on a secure page hosted by Mobupay: card details "
+"never pass through your server."
+msgstr ""
+
+#: apps.py
+msgid "Payment"
+msgstr ""
+
+#: order_builder.py
+msgid "Item"
+msgstr ""
+
+#: order_builder.py
+msgid "Tax"
+msgstr ""
+
+#: order_builder.py
+#, python-format
+msgid "Quantity: %s"
+msgstr ""
+
+#: payment.py
+msgctxt "mobupay"
+msgid "Credit card"
+msgstr ""
+
+#: payment.py
+msgid "Live API key"
+msgstr ""
+
+#: payment.py
+msgid ""
+"Your sk_live_… key, from your Mobupay merchant area (Developers, API keys). "
+"Used for real orders. The webhook signing secret is fetched automatically: "
+"there is nothing else to enter."
+msgstr ""
+
+#: payment.py
+msgid "Test API key"
+msgstr ""
+
+#: payment.py
+msgid ""
+"Your sk_test_… key. Used automatically for orders placed while the shop is "
+"in test mode: no real payment is collected."
+msgstr ""
+
+#: payment.py
+msgid "Payment method name"
+msgstr ""
+
+#: payment.py
+msgid "Shown to your customers. Leave empty to use “Credit card”."
+msgstr ""
+
+#: payment.py
+msgid "Send order details"
+msgstr ""
+
+#: payment.py
+msgid ""
+"Products, taxes and fees are sent to Mobupay: your customers see a summary "
+"of their order on the payment page, and Mobupay invoices list every line."
+msgstr ""
+
+#: payment.py
+msgid "Send customer details"
+msgstr ""
+
+#: payment.py
+msgid ""
+"Name, invoice address, email address and phone number, as entered during "
+"checkout. Required for an invoice to carry the mandatory information."
+msgstr ""
+
+#: payment.py
+msgid "Who issues invoices"
+msgstr ""
+
+#: payment.py
+msgid "pretix issues my invoices (Mobupay issues none)"
+msgstr ""
+
+#: payment.py
+msgid "Mobupay issues an invoice for each payment"
+msgstr ""
+
+#: payment.py
+msgid "Mobupay issues the invoice and sends it to the customer"
+msgstr ""
+
+#: payment.py
+msgid ""
+"A sale never carries two invoices. Choose Mobupay only if pretix does not "
+"generate invoices for this event by itself. The Invoicing module must then "
+"be enabled in your Mobupay merchant area."
+msgstr ""
+
+#: payment.py
+msgid "Type of transaction"
+msgstr ""
+
+#: payment.py
+msgid "Provision of services"
+msgstr ""
+
+#: payment.py
+msgid "Delivery of goods"
+msgstr ""
+
+#: payment.py
+msgid "Both"
+msgstr ""
+
+#: payment.py
+msgid ""
+"Mandatory information on Mobupay invoices. Admission to an event is a "
+"provision of services."
+msgstr ""
+
+#: payment.py
+msgid "Mobupay store"
+msgstr ""
+
+#: payment.py
+msgid ""
+"Code of the Mobupay store to attach these payments to (for example PAITA). "
+"Only needed if the same API key is used by several shops."
+msgstr ""
+
+#: payment.py
+msgid "API base URL"
+msgstr ""
+
+#: payment.py
+msgid "Advanced. Only change this on instruction from Mobupay support."
+msgstr ""
+
+#: payment.py
+#, python-format
+msgid ""
+"Mobupay only collects payments in EUR and XPF, and this event uses "
+"%(currency)s."
+msgstr ""
+
+#: payment.py
+msgid ""
+"pretix already issues invoices for this event (Settings, Invoicing, "
+"“Generate invoices”). Mobupay cannot issue a second one for the same sale: "
+"set that option to “Do not generate invoices” or “Only manually in admin "
+"panel”, or let pretix issue your invoices."
+msgstr ""
+
+#: payment.py
+msgid ""
+"Enter at least one API key: your live key to collect payments, your test key "
+"to try your shop in test mode."
+msgstr ""
+
+#: payment.py
+msgid ""
+"Mobupay refused this key. Check that you copied it entirely and that it has "
+"not been revoked."
+msgstr ""
+
+#: payment.py
+msgid "Invoicing: no API key to check it with."
+msgstr ""
+
+#: payment.py
+msgid ""
+"Invoicing: your API key is not allowed to read the invoicing settings, its "
+"state cannot be checked."
+msgstr ""
+
+#: payment.py
+#, python-format
+msgid "Invoicing: state unavailable (%(error)s)."
+msgstr ""
+
+#: payment.py
+msgid ""
+"Invoicing: the Mobupay Invoicing module is not enabled, no invoice will be "
+"issued. Enable it in your Mobupay merchant area."
+msgstr ""
+
+#: payment.py
+msgid ""
+"Invoicing: the Mobupay Invoicing module is waiting for its first payment, no "
+"invoice will be issued until then."
+msgstr ""
+
+#: payment.py
+msgid ""
+"Invoicing: the Mobupay Invoicing module is suspended because of an unpaid "
+"instalment, no invoice will be issued until it is paid."
+msgstr ""
+
+#: payment.py
+#, python-format
+msgid ""
+"Invoicing: the Mobupay Invoicing module is active, but mandatory information "
+"is missing: %(missing)s. Invoices will remain drafts."
+msgstr ""
+
+#: payment.py
+msgid ""
+"Invoicing: the Mobupay Invoicing module is active, invoices will be issued."
+msgstr ""
+
+#: payment.py
+msgid ""
+"Mobupay is in test mode: use a test card, no real payment will be collected."
+msgstr ""
+
+#: payment.py
+msgid "Mobupay only accepts payments in EUR and XPF."
+msgstr ""
+
+#: payment.py
+msgid ""
+"This payment method is currently not available. Please choose another one or "
+"contact the organizer."
+msgstr ""
+
+#: payment.py
+msgid ""
+"We could not start the payment with Mobupay. Please try again. If the "
+"problem persists, choose another payment method or contact the organizer."
+msgstr ""
+
+#: payment.py views.py
+msgid ""
+"We received your payment but could not mark your order as paid yet, as the "
+"server is very busy. Please check back in a couple of minutes."
+msgstr ""
+
+#: payment.py
+msgid ""
+"This payment has no Mobupay reference and cannot be refunded automatically."
+msgstr ""
+
+#: payment.py
+msgid "No Mobupay API key is configured for this environment."
+msgstr ""
+
+#: payment.py
+#, python-format
+msgid "Mobupay refused the refund: %(error)s"
+msgstr ""
+
+#: payment.py
+msgid ""
+"This is a test key (sk_test_…). Enter it in the “Test API key” field: here, "
+"payments would not actually be collected."
+msgstr ""
+
+#: payment.py
+msgid ""
+"This is a live key (sk_live_…). Enter it in the “Live API key” field: here, "
+"test orders would be charged for real."
+msgstr ""
+
+#: payment.py
+msgid ""
+"Mobupay API keys start with sk_live_ or sk_test_. Check that you copied the "
+"whole key."
+msgstr ""
+
+#: payment.py
+msgid "Test environment"
+msgstr ""
+
+#: payment.py
+msgid "Live environment"
+msgstr ""
+
+#: payment.py
+msgid "connection verified. No real payment will be collected."
+msgstr ""
+
+#: payment.py
+msgid "connection verified. Payments will be real."
+msgstr ""
+
+#: payment.py
+msgid "no API key. Mobupay is not offered while your shop is in test mode."
+msgstr ""
+
+#: payment.py
+msgid "no API key. Mobupay is not offered for real orders."
+msgstr ""
+
+#: payment.py
+msgid "the saved key belongs to the other environment and is not used."
+msgstr ""
+
+#: payment.py
+msgid "Mobupay refused the API key."
+msgstr ""
+
+#: payment.py
+#, python-format
+msgid ""
+"Mobupay could not be reached (%(error)s). Your settings are saved: check the "
+"connection again later."
+msgstr ""
+
+#: payment.py
+msgid ""
+"the key is valid, but Mobupay returned no webhook signing secret. Orders "
+"will be confirmed when customers come back and by the periodic check, but "
+"notifications cannot be verified."
+msgstr ""
+
+#: payment.py
+msgid "not checked yet. Save your settings or check the connection."
+msgstr ""
+
+#: payment.py
+#, python-format
+msgid "%(environment)s: %(detail)s"
+msgstr ""
+
+#: payment.py
+#, python-format
+msgid ""
+"Mobupay cannot deliver its notifications to %(url)s. Orders will still be "
+"confirmed when customers come back to your shop and by the periodic check, "
+"but a refund made from your Mobupay merchant area will not appear in pretix. "
+"This is expected on a development machine."
+msgstr ""
+
+#: payment.py
+#, python-format
+msgid ""
+"%(url)s is not served over HTTPS: Mobupay will not deliver its notifications "
+"there. Orders will still be confirmed when customers come back and by the "
+"periodic check, but a refund made from your Mobupay merchant area will not "
+"appear in pretix."
+msgstr ""
+
+#: signals.py
+msgid ""
+"Mobupay is enabled, but it only collects payments in EUR and XPF: it will "
+"not be offered to your customers."
+msgstr ""
+
+#: signals.py
+msgid ""
+"Mobupay is enabled, but no live API key is configured: it will not be "
+"offered to your customers."
+msgstr ""
+
+#: signals.py
+msgid "payment captured"
+msgstr ""
+
+#: signals.py
+msgid "payment authorized"
+msgstr ""
+
+#: signals.py
+msgid "waiting for the customer"
+msgstr ""
+
+#: signals.py
+msgid "payment being processed"
+msgstr ""
+
+#: signals.py
+msgid "payment declined"
+msgstr ""
+
+#: signals.py
+msgid "payment canceled"
+msgstr ""
+
+#: signals.py
+msgid "payment page expired"
+msgstr ""
+
+#: signals.py
+msgid "payment refunded"
+msgstr ""
+
+#: signals.py
+msgid "payment partially refunded"
+msgstr ""
+
+#: signals.py
+msgid ""
+"The Mobupay payment was accepted, but the invoice could not be requested: "
+"the customer details are incomplete."
+msgstr ""
+
+#: signals.py
+msgid ""
+"Mobupay reported a payment with a different amount. It was not confirmed "
+"automatically: please check it in your Mobupay merchant area."
+msgstr ""
+
+#: signals.py
+msgid ""
+"Mobupay reported a refund for a payment that pretix had not confirmed. "
+"Please check it in your Mobupay merchant area."
+msgstr ""
+
+#: signals.py
+msgid ""
+"Mobupay reported a second payment for this order. It has been recorded as a "
+"separate payment, so that you can refund it."
+msgstr ""
+
+#: signals.py
+#, python-brace-format
+msgid "Mobupay notification: {status}."
+msgstr ""
+
+#: templates/pretix_mobupay/checkout_payment_confirm.html
+msgid ""
+"After you confirm your order, you will be redirected to the secure payment "
+"page of Mobupay to complete your payment. You will then be brought back here."
+msgstr ""
+
+#: templates/pretix_mobupay/checkout_payment_confirm.html
+msgid "Payment method"
+msgstr ""
+
+#: templates/pretix_mobupay/checkout_payment_form.html
+msgid ""
+"After you confirm your order, you will be redirected to the secure payment "
+"page of Mobupay to pay by card. Your card details never pass through our "
+"servers."
+msgstr ""
+
+#: templates/pretix_mobupay/control.html
+msgid "Mobupay payment ID"
+msgstr ""
+
+#: templates/pretix_mobupay/control.html
+#: templates/pretix_mobupay/refund_control.html
+msgid "Status at Mobupay"
+msgstr ""
+
+#: templates/pretix_mobupay/control.html
+msgid "Environment"
+msgstr ""
+
+#: templates/pretix_mobupay/control.html
+msgid "Test"
+msgstr ""
+
+#: templates/pretix_mobupay/control.html
+msgid "Live"
+msgstr ""
+
+#: templates/pretix_mobupay/control.html
+msgid "Payment pages opened"
+msgstr ""
+
+#: templates/pretix_mobupay/control.html
+msgid "Mobupay invoice"
+msgstr ""
+
+#: templates/pretix_mobupay/control.html
+msgid "Requested from Mobupay"
+msgstr ""
+
+#: templates/pretix_mobupay/control.html
+msgid "Not issued: the customer details are incomplete"
+msgstr ""
+
+#: templates/pretix_mobupay/control.html
+msgid "Not requested: the order already has a pretix invoice"
+msgstr ""
+
+#: templates/pretix_mobupay/control.html
+msgid "Not requested: pretix generates the invoices of this event"
+msgstr ""
+
+#: templates/pretix_mobupay/control.html
+msgid "Not requested: this payment only covers part of the order"
+msgstr ""
+
+#: templates/pretix_mobupay/control.html
+msgid "Second payment"
+msgstr ""
+
+#: templates/pretix_mobupay/control.html
+#, python-format
+msgid ""
+"Paid in addition to payment %(first)s: the customer paid twice. You can "
+"refund this payment."
+msgstr ""
+
+#: templates/pretix_mobupay/control.html
+#: templates/pretix_mobupay/refund_control.html
+msgid "Error"
+msgstr ""
+
+#: templates/pretix_mobupay/pending.html
+msgid ""
+"Your payment is being confirmed by Mobupay. This usually only takes a "
+"moment: please reload this page shortly. You will also receive an email as "
+"soon as your payment is confirmed."
+msgstr ""
+
+#: templates/pretix_mobupay/pending.html
+msgid ""
+"Your card payment was not completed and no amount was charged. You can try "
+"again, with the same card or another one, or choose another payment method."
+msgstr ""
+
+#: templates/pretix_mobupay/pending.html
+msgid ""
+"You have not completed your payment on the secure payment page of Mobupay "
+"yet."
+msgstr ""
+
+#: templates/pretix_mobupay/refund_control.html
+msgid "Mobupay refund ID"
+msgstr ""
+
+#: templates/pretix_mobupay/refund_control.html
+msgid "Origin"
+msgstr ""
+
+#: templates/pretix_mobupay/refund_control.html
+msgid "Made from the Mobupay merchant area"
+msgstr ""
+
+#: templates/pretix_mobupay/settings_content.html
+msgid "Connection to Mobupay"
+msgstr ""
+
+#: templates/pretix_mobupay/settings_content.html
+#, python-format
+msgid ""
+"Mobupay only collects payments in EUR and XPF, and this event uses "
+"%(currency)s: Mobupay will not be offered to your customers."
+msgstr ""
+
+#: templates/pretix_mobupay/settings_content.html
+msgid ""
+"pretix generates the invoices of this event by itself: Mobupay will not "
+"issue any, so that a sale never carries two invoices."
+msgstr ""
+
+#: templates/pretix_mobupay/settings_content.html
+msgid "Notification URL"
+msgstr ""
+
+#: templates/pretix_mobupay/settings_content.html
+msgid ""
+"Sent automatically with every payment: there is nothing to register in your "
+"Mobupay merchant area."
+msgstr ""
+
+#: templates/pretix_mobupay/settings_content.html
+msgid "Check connection"
+msgstr ""
+
+#: templates/pretix_mobupay/settings_content.html
+msgid ""
+"Checks your API keys with Mobupay and fetches the webhook signing secrets. "
+"Changes that are not saved yet are not taken into account."
+msgstr ""
+
+#: views.py
+msgid "Your payment was not completed. You can try again from your order page."
+msgstr ""
+
+#: views.py
+msgid ""
+"We received your payment but could not confirm your order, as one of the "
+"products you ordered is sold out. Please contact the organizer."
+msgstr ""
+
+#: views.py
+msgid "The Mobupay plugin is not active for this event."
+msgstr ""

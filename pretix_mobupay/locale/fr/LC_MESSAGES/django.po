@@ -1,0 +1,725 @@
+# French translation of the Mobupay plugin for pretix.
+# This file is distributed under the same license as the pretix-mobupay package.
+msgid ""
+msgstr ""
+"Project-Id-Version: pretix-mobupay\n"
+"Report-Msgid-Bugs-To: support@mobupay.nc\n"
+"POT-Creation-Date: 2026-10-19 22:47+0000\n"
+"PO-Revision-Date: 2026-10-19 22:47+0000\n"
+"Last-Translator: Mobulia Payment Solutions <support@mobupay.nc>\n"
+"Language-Team: French\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#: apps.py payment.py
+msgid "Mobupay"
+msgstr "Mobupay"
+
+#: apps.py
+msgid ""
+"Accept card payments in XPF and EUR with Mobupay, in New Caledonia and the "
+"Pacific. Your customers pay on a secure page hosted by Mobupay: card details "
+"never pass through your server."
+msgstr ""
+"Encaissez par carte en XPF et en EUR avec Mobupay, en Nouvelle-Calédonie et "
+"dans le Pacifique. Vos clients paient sur une page sécurisée hébergée par "
+"Mobupay : les données de carte ne transitent jamais par votre serveur."
+
+#: apps.py
+msgid "Payment"
+msgstr "Paiement"
+
+#: order_builder.py
+msgid "Item"
+msgstr "Article"
+
+#: order_builder.py
+msgid "Tax"
+msgstr "Taxe"
+
+#: order_builder.py
+#, python-format
+msgid "Quantity: %s"
+msgstr "Quantité : %s"
+
+#: payment.py
+msgctxt "mobupay"
+msgid "Credit card"
+msgstr "Carte bancaire"
+
+#: payment.py
+msgid "Live API key"
+msgstr "Clé API de production"
+
+#: payment.py
+msgid ""
+"Your sk_live_… key, from your Mobupay merchant area (Developers, API keys). "
+"Used for real orders. The webhook signing secret is fetched automatically: "
+"there is nothing else to enter."
+msgstr ""
+"Votre clé sk_live_…, dans votre espace marchand Mobupay (Développeurs, Clés "
+"API). Utilisée pour les commandes réelles. Le secret de signature des "
+"webhooks est récupéré automatiquement : vous n'avez rien d'autre à saisir."
+
+#: payment.py
+msgid "Test API key"
+msgstr "Clé API de test"
+
+#: payment.py
+msgid ""
+"Your sk_test_… key. Used automatically for orders placed while the shop is in"
+" test mode: no real payment is collected."
+msgstr ""
+"Votre clé sk_test_…, utilisée automatiquement pour les commandes passées "
+"pendant que la boutique est en mode test : aucun paiement réel n'est "
+"encaissé."
+
+#: payment.py
+msgid "Payment method name"
+msgstr "Nom du mode de paiement"
+
+#: payment.py
+msgid "Shown to your customers. Leave empty to use “Credit card”."
+msgstr "Affiché à vos clients. Laissez vide pour afficher « Carte bancaire »."
+
+#: payment.py
+msgid "Send order details"
+msgstr "Transmettre le détail de la commande"
+
+#: payment.py
+msgid ""
+"Products, taxes and fees are sent to Mobupay: your customers see a summary of"
+" their order on the payment page, and Mobupay invoices list every line."
+msgstr ""
+"Billets, taxes et frais sont transmis à Mobupay : vos clients voient le "
+"récapitulatif de leur commande sur la page de paiement, et les factures "
+"Mobupay détaillent chaque ligne."
+
+#: payment.py
+msgid "Send customer details"
+msgstr "Transmettre les coordonnées du client"
+
+#: payment.py
+msgid ""
+"Name, invoice address, email address and phone number, as entered during "
+"checkout. Required for an invoice to carry the mandatory information."
+msgstr ""
+"Nom, adresse de facturation, adresse e-mail et téléphone, tels que saisis à "
+"la commande. Nécessaires pour qu'une facture porte les mentions obligatoires."
+
+#: payment.py
+msgid "Who issues invoices"
+msgstr "Qui établit les factures"
+
+#: payment.py
+msgid "pretix issues my invoices (Mobupay issues none)"
+msgstr "pretix établit mes factures (Mobupay n'en établit aucune)"
+
+#: payment.py
+msgid "Mobupay issues an invoice for each payment"
+msgstr "Mobupay établit la facture de chaque paiement"
+
+#: payment.py
+msgid "Mobupay issues the invoice and sends it to the customer"
+msgstr "Mobupay établit la facture et l'envoie au client"
+
+#: payment.py
+msgid ""
+"A sale never carries two invoices. Choose Mobupay only if pretix does not "
+"generate invoices for this event by itself. The Invoicing module must then be"
+" enabled in your Mobupay merchant area."
+msgstr ""
+"Une vente ne porte jamais deux factures. Ne choisissez Mobupay que si pretix "
+"n'établit pas lui-même les factures de cet événement. Le module Facturation "
+"doit alors être activé dans votre espace marchand Mobupay."
+
+#: payment.py
+msgid "Type of transaction"
+msgstr "Nature de l'opération"
+
+#: payment.py
+msgid "Provision of services"
+msgstr "Prestation de services"
+
+#: payment.py
+msgid "Delivery of goods"
+msgstr "Livraison de biens"
+
+#: payment.py
+msgid "Both"
+msgstr "Les deux"
+
+#: payment.py
+msgid ""
+"Mandatory information on Mobupay invoices. Admission to an event is a "
+"provision of services."
+msgstr ""
+"Mention obligatoire des factures Mobupay. L'accès à un événement est une "
+"prestation de services."
+
+#: payment.py
+msgid "Mobupay store"
+msgstr "Boutique Mobupay"
+
+#: payment.py
+msgid ""
+"Code of the Mobupay store to attach these payments to (for example PAITA). "
+"Only needed if the same API key is used by several shops."
+msgstr ""
+"Code de la boutique Mobupay à laquelle rattacher ces paiements (par exemple "
+"PAITA). À remplir uniquement si la même clé API équipe plusieurs boutiques."
+
+#: payment.py
+msgid "API base URL"
+msgstr "Base API"
+
+#: payment.py
+msgid "Advanced. Only change this on instruction from Mobupay support."
+msgstr "Avancé. Ne modifier que sur instruction du support Mobupay."
+
+#: payment.py
+#, python-format
+msgid ""
+"Mobupay only collects payments in EUR and XPF, and this event uses "
+"%(currency)s."
+msgstr ""
+"Mobupay n'encaisse qu'en EUR et en XPF, et cet événement est en %(currency)s."
+
+#: payment.py
+msgid ""
+"pretix already issues invoices for this event (Settings, Invoicing, “Generate"
+" invoices”). Mobupay cannot issue a second one for the same sale: set that "
+"option to “Do not generate invoices” or “Only manually in admin panel”, or "
+"let pretix issue your invoices."
+msgstr ""
+"pretix établit déjà les factures de cet événement (Paramètres, Facturation, «"
+" Générer des factures »). Mobupay ne peut pas en établir une seconde pour la "
+"même vente : réglez cette option sur « Ne pas générer de factures » ou « "
+"Uniquement manuellement dans le panneau d’administration », ou laissez pretix"
+" établir vos factures."
+
+#: payment.py
+msgid ""
+"Enter at least one API key: your live key to collect payments, your test key "
+"to try your shop in test mode."
+msgstr ""
+"Saisissez au moins une clé API : votre clé de production pour encaisser, "
+"votre clé de test pour essayer votre boutique en mode test."
+
+#: payment.py
+msgid ""
+"Mobupay refused this key. Check that you copied it entirely and that it has "
+"not been revoked."
+msgstr ""
+"Mobupay a refusé cette clé. Vérifiez que vous l'avez copiée en entier et "
+"qu'elle n'a pas été révoquée."
+
+#: payment.py
+msgid "Invoicing: no API key to check it with."
+msgstr "Facturation : aucune clé API pour la vérifier."
+
+#: payment.py
+msgid ""
+"Invoicing: your API key is not allowed to read the invoicing settings, its "
+"state cannot be checked."
+msgstr ""
+"Facturation : votre clé API n'a pas le droit de lire la facturation, son état"
+" ne peut pas être vérifié."
+
+#: payment.py
+#, python-format
+msgid "Invoicing: state unavailable (%(error)s)."
+msgstr "Facturation : état indisponible (%(error)s)."
+
+#: payment.py
+msgid ""
+"Invoicing: the Mobupay Invoicing module is not enabled, no invoice will be "
+"issued. Enable it in your Mobupay merchant area."
+msgstr ""
+"Facturation : le module Facturation Mobupay n'est pas activé, aucune facture "
+"ne sera établie. Activez-le depuis votre espace marchand Mobupay."
+
+#: payment.py
+msgid ""
+"Invoicing: the Mobupay Invoicing module is waiting for its first payment, no "
+"invoice will be issued until then."
+msgstr ""
+"Facturation : le module Facturation Mobupay est en attente de son premier "
+"règlement, aucune facture ne sera établie d'ici là."
+
+#: payment.py
+msgid ""
+"Invoicing: the Mobupay Invoicing module is suspended because of an unpaid "
+"instalment, no invoice will be issued until it is paid."
+msgstr ""
+"Facturation : le module Facturation Mobupay est suspendu pour une échéance "
+"impayée, aucune facture ne sera établie tant qu'elle ne sera pas réglée."
+
+#: payment.py
+#, python-format
+msgid ""
+"Invoicing: the Mobupay Invoicing module is active, but mandatory information "
+"is missing: %(missing)s. Invoices will remain drafts."
+msgstr ""
+"Facturation : le module Facturation Mobupay est actif, mais des mentions "
+"obligatoires manquent : %(missing)s. Les factures resteront en brouillon."
+
+#: payment.py
+msgid ""
+"Invoicing: the Mobupay Invoicing module is active, invoices will be issued."
+msgstr ""
+"Facturation : le module Facturation Mobupay est actif, vos factures seront "
+"établies."
+
+#: payment.py
+msgid ""
+"Mobupay is in test mode: use a test card, no real payment will be collected."
+msgstr ""
+"Mobupay est en mode test : utilisez une carte de test, aucun paiement réel ne"
+" sera encaissé."
+
+#: payment.py
+msgid "Mobupay only accepts payments in EUR and XPF."
+msgstr "Mobupay n'accepte que les paiements en EUR et en XPF."
+
+#: payment.py
+msgid ""
+"This payment method is currently not available. Please choose another one or "
+"contact the organizer."
+msgstr ""
+"Ce mode de paiement est momentanément indisponible. Choisissez-en un autre ou"
+" contactez l'organisateur."
+
+#: payment.py
+msgid ""
+"We could not start the payment with Mobupay. Please try again. If the problem"
+" persists, choose another payment method or contact the organizer."
+msgstr ""
+"Le paiement n'a pas pu être initialisé auprès de Mobupay. Réessayez ; si le "
+"problème persiste, choisissez un autre mode de paiement ou contactez "
+"l'organisateur."
+
+#: payment.py views.py
+msgid ""
+"We received your payment but could not mark your order as paid yet, as the "
+"server is very busy. Please check back in a couple of minutes."
+msgstr ""
+"Nous avons bien reçu votre paiement, mais votre commande n'a pas encore pu "
+"être marquée comme payée car le serveur est très sollicité. Revenez dans "
+"quelques minutes."
+
+#: payment.py
+msgid ""
+"This payment has no Mobupay reference and cannot be refunded automatically."
+msgstr ""
+"Ce paiement ne porte aucune référence Mobupay et ne peut pas être remboursé "
+"automatiquement."
+
+#: payment.py
+msgid "No Mobupay API key is configured for this environment."
+msgstr "Aucune clé API Mobupay n'est configurée pour cet environnement."
+
+#: payment.py
+#, python-format
+msgid "Mobupay refused the refund: %(error)s"
+msgstr "Mobupay a refusé le remboursement : %(error)s"
+
+#: payment.py
+msgid ""
+"This is a test key (sk_test_…). Enter it in the “Test API key” field: here, "
+"payments would not actually be collected."
+msgstr ""
+"C'est une clé de test (sk_test_…). Saisissez-la dans le champ « Clé API de "
+"test » : ici, aucun paiement ne serait réellement encaissé."
+
+#: payment.py
+msgid ""
+"This is a live key (sk_live_…). Enter it in the “Live API key” field: here, "
+"test orders would be charged for real."
+msgstr ""
+"C'est une clé de production (sk_live_…). Saisissez-la dans le champ « Clé API"
+" de production » : ici, des commandes de test seraient réellement encaissées."
+
+#: payment.py
+msgid ""
+"Mobupay API keys start with sk_live_ or sk_test_. Check that you copied the "
+"whole key."
+msgstr ""
+"Les clés API Mobupay commencent par sk_live_ ou sk_test_. Vérifiez que vous "
+"avez copié la clé en entier."
+
+#: payment.py
+msgid "Test environment"
+msgstr "Environnement de test"
+
+#: payment.py
+msgid "Live environment"
+msgstr "Environnement de production"
+
+#: payment.py
+msgid "connection verified. No real payment will be collected."
+msgstr "connexion vérifiée. Aucun paiement réel ne sera encaissé."
+
+#: payment.py
+msgid "connection verified. Payments will be real."
+msgstr "connexion vérifiée. Les paiements seront réels."
+
+#: payment.py
+msgid "no API key. Mobupay is not offered while your shop is in test mode."
+msgstr ""
+"aucune clé API. Mobupay n'est pas proposé tant que votre boutique est en mode"
+" test."
+
+#: payment.py
+msgid "no API key. Mobupay is not offered for real orders."
+msgstr "aucune clé API. Mobupay n'est pas proposé pour les commandes réelles."
+
+#: payment.py
+msgid "the saved key belongs to the other environment and is not used."
+msgstr ""
+"la clé enregistrée appartient à l'autre environnement et n'est pas utilisée."
+
+#: payment.py
+msgid "Mobupay refused the API key."
+msgstr "Mobupay a refusé la clé API."
+
+#: payment.py
+#, python-format
+msgid ""
+"Mobupay could not be reached (%(error)s). Your settings are saved: check the "
+"connection again later."
+msgstr ""
+"Mobupay n'a pas pu être joint (%(error)s). Vos réglages sont enregistrés : "
+"vérifiez de nouveau la connexion plus tard."
+
+#: payment.py
+msgid ""
+"the key is valid, but Mobupay returned no webhook signing secret. Orders will"
+" be confirmed when customers come back and by the periodic check, but "
+"notifications cannot be verified."
+msgstr ""
+"la clé est valide, mais Mobupay n'a renvoyé aucun secret de signature. Les "
+"commandes se confirmeront au retour des clients et par la vérification "
+"périodique, mais les notifications ne pourront pas être vérifiées."
+
+#: payment.py
+msgid "not checked yet. Save your settings or check the connection."
+msgstr "pas encore vérifié. Enregistrez vos réglages ou vérifiez la connexion."
+
+#: payment.py
+#, python-format
+msgid "%(environment)s: %(detail)s"
+msgstr "%(environment)s : %(detail)s"
+
+#: payment.py
+#, python-format
+msgid ""
+"Mobupay cannot deliver its notifications to %(url)s. Orders will still be "
+"confirmed when customers come back to your shop and by the periodic check, "
+"but a refund made from your Mobupay merchant area will not appear in pretix. "
+"This is expected on a development machine."
+msgstr ""
+"Mobupay ne pourra pas livrer ses notifications à %(url)s. Les commandes se "
+"confirmeront quand même au retour des clients sur votre boutique et par la "
+"vérification périodique, mais un remboursement fait depuis votre espace "
+"marchand Mobupay n'apparaîtra pas dans pretix. C'est normal sur un poste de "
+"développement."
+
+#: payment.py
+#, python-format
+msgid ""
+"%(url)s is not served over HTTPS: Mobupay will not deliver its notifications "
+"there. Orders will still be confirmed when customers come back and by the "
+"periodic check, but a refund made from your Mobupay merchant area will not "
+"appear in pretix."
+msgstr ""
+"%(url)s n'est pas en HTTPS : Mobupay n'y livrera pas ses notifications. Les "
+"commandes se confirmeront quand même au retour des clients et par la "
+"vérification périodique, mais un remboursement fait depuis votre espace "
+"marchand Mobupay n'apparaîtra pas dans pretix."
+
+#: signals.py
+msgid ""
+"Mobupay is enabled, but it only collects payments in EUR and XPF: it will not"
+" be offered to your customers."
+msgstr ""
+"Mobupay est activé, mais n'encaisse qu'en EUR et en XPF : il ne sera pas "
+"proposé à vos clients."
+
+#: signals.py
+msgid ""
+"Mobupay is enabled, but no live API key is configured: it will not be offered"
+" to your customers."
+msgstr ""
+"Mobupay est activé, mais aucune clé API de production n'est configurée : il "
+"ne sera pas proposé à vos clients."
+
+#: signals.py
+msgid "payment captured"
+msgstr "paiement encaissé"
+
+#: signals.py
+msgid "payment authorized"
+msgstr "paiement autorisé"
+
+#: signals.py
+msgid "waiting for the customer"
+msgstr "en attente du client"
+
+#: signals.py
+msgid "payment being processed"
+msgstr "paiement en cours de traitement"
+
+#: signals.py
+msgid "payment declined"
+msgstr "paiement refusé"
+
+#: signals.py
+msgid "payment canceled"
+msgstr "paiement annulé"
+
+#: signals.py
+msgid "payment page expired"
+msgstr "page de paiement expirée"
+
+#: signals.py
+msgid "payment refunded"
+msgstr "paiement remboursé"
+
+#: signals.py
+msgid "payment partially refunded"
+msgstr "paiement partiellement remboursé"
+
+#: signals.py
+msgid ""
+"The Mobupay payment was accepted, but the invoice could not be requested: the"
+" customer details are incomplete."
+msgstr ""
+"Paiement Mobupay accepté, mais la facture n'a pas pu être demandée : les "
+"coordonnées du client sont incomplètes."
+
+#: signals.py
+msgid ""
+"Mobupay reported a payment with a different amount. It was not confirmed "
+"automatically: please check it in your Mobupay merchant area."
+msgstr ""
+"Mobupay a annoncé un paiement d'un montant différent. Il n'a pas été confirmé"
+" automatiquement : vérifiez-le dans votre espace marchand Mobupay."
+
+#: signals.py
+msgid ""
+"Mobupay reported a refund for a payment that pretix had not confirmed. Please"
+" check it in your Mobupay merchant area."
+msgstr ""
+"Mobupay a annoncé un remboursement sur un paiement que pretix n'avait pas "
+"confirmé. Vérifiez-le dans votre espace marchand Mobupay."
+
+#: signals.py
+msgid ""
+"Mobupay reported a second payment for this order. It has been recorded as a "
+"separate payment, so that you can refund it."
+msgstr ""
+"Mobupay a annoncé un second paiement pour cette commande. Il est enregistré "
+"comme un paiement distinct, pour que vous puissiez le rembourser."
+
+#: signals.py
+#, python-brace-format
+msgid "Mobupay notification: {status}."
+msgstr "Notification Mobupay : {status}."
+
+#: templates/pretix_mobupay/checkout_payment_confirm.html
+msgid ""
+"After you confirm your order, you will be redirected to the secure payment "
+"page of Mobupay to complete your payment. You will then be brought back here."
+msgstr ""
+"Après la confirmation de votre commande, vous serez redirigé vers la page de "
+"paiement sécurisée de Mobupay pour régler votre commande. Vous reviendrez "
+"ensuite ici."
+
+#: templates/pretix_mobupay/checkout_payment_confirm.html
+msgid "Payment method"
+msgstr "Mode de paiement"
+
+#: templates/pretix_mobupay/checkout_payment_form.html
+msgid ""
+"After you confirm your order, you will be redirected to the secure payment "
+"page of Mobupay to pay by card. Your card details never pass through our "
+"servers."
+msgstr ""
+"Après la confirmation de votre commande, vous serez redirigé vers la page de "
+"paiement sécurisée de Mobupay pour payer par carte. Vos données de carte ne "
+"transitent jamais par nos serveurs."
+
+#: templates/pretix_mobupay/control.html
+msgid "Mobupay payment ID"
+msgstr "Identifiant du paiement Mobupay"
+
+#: templates/pretix_mobupay/control.html
+#: templates/pretix_mobupay/refund_control.html
+msgid "Status at Mobupay"
+msgstr "Statut chez Mobupay"
+
+#: templates/pretix_mobupay/control.html
+msgid "Environment"
+msgstr "Environnement"
+
+#: templates/pretix_mobupay/control.html
+msgid "Test"
+msgstr "Test"
+
+#: templates/pretix_mobupay/control.html
+msgid "Live"
+msgstr "Production"
+
+#: templates/pretix_mobupay/control.html
+msgid "Payment pages opened"
+msgstr "Pages de paiement ouvertes"
+
+#: templates/pretix_mobupay/control.html
+msgid "Mobupay invoice"
+msgstr "Facture Mobupay"
+
+#: templates/pretix_mobupay/control.html
+msgid "Requested from Mobupay"
+msgstr "Demandée à Mobupay"
+
+#: templates/pretix_mobupay/control.html
+msgid "Not issued: the customer details are incomplete"
+msgstr "Non établie : les coordonnées du client sont incomplètes"
+
+#: templates/pretix_mobupay/control.html
+msgid "Not requested: the order already has a pretix invoice"
+msgstr "Non demandée : la commande porte déjà une facture pretix"
+
+#: templates/pretix_mobupay/control.html
+msgid "Not requested: pretix generates the invoices of this event"
+msgstr "Non demandée : pretix établit les factures de cet événement"
+
+#: templates/pretix_mobupay/control.html
+msgid "Not requested: this payment only covers part of the order"
+msgstr "Non demandée : ce paiement ne couvre qu'une partie de la commande"
+
+#: templates/pretix_mobupay/control.html
+msgid "Second payment"
+msgstr "Second paiement"
+
+#: templates/pretix_mobupay/control.html
+#, python-format
+msgid ""
+"Paid in addition to payment %(first)s: the customer paid twice. You can "
+"refund this payment."
+msgstr ""
+"Payé en plus du paiement %(first)s : le client a payé deux fois. Vous pouvez "
+"rembourser ce paiement."
+
+#: templates/pretix_mobupay/control.html
+#: templates/pretix_mobupay/refund_control.html
+msgid "Error"
+msgstr "Erreur"
+
+#: templates/pretix_mobupay/pending.html
+msgid ""
+"Your payment is being confirmed by Mobupay. This usually only takes a moment:"
+" please reload this page shortly. You will also receive an email as soon as "
+"your payment is confirmed."
+msgstr ""
+"Votre paiement est en cours de confirmation par Mobupay. Cela ne prend en "
+"général qu'un instant : rechargez cette page dans quelques secondes. Vous "
+"recevrez aussi un e-mail dès que votre paiement sera confirmé."
+
+#: templates/pretix_mobupay/pending.html
+msgid ""
+"Your card payment was not completed and no amount was charged. You can try "
+"again, with the same card or another one, or choose another payment method."
+msgstr ""
+"Votre paiement par carte n'a pas abouti et aucun montant n'a été débité. Vous"
+" pouvez réessayer, avec la même carte ou une autre, ou choisir un autre mode "
+"de paiement."
+
+#: templates/pretix_mobupay/pending.html
+msgid ""
+"You have not completed your payment on the secure payment page of Mobupay "
+"yet."
+msgstr ""
+"Vous n'avez pas encore finalisé votre paiement sur la page de paiement "
+"sécurisée de Mobupay."
+
+#: templates/pretix_mobupay/refund_control.html
+msgid "Mobupay refund ID"
+msgstr "Identifiant du remboursement Mobupay"
+
+#: templates/pretix_mobupay/refund_control.html
+msgid "Origin"
+msgstr "Origine"
+
+#: templates/pretix_mobupay/refund_control.html
+msgid "Made from the Mobupay merchant area"
+msgstr "Fait depuis l'espace marchand Mobupay"
+
+#: templates/pretix_mobupay/settings_content.html
+msgid "Connection to Mobupay"
+msgstr "Connexion à Mobupay"
+
+#: templates/pretix_mobupay/settings_content.html
+#, python-format
+msgid ""
+"Mobupay only collects payments in EUR and XPF, and this event uses "
+"%(currency)s: Mobupay will not be offered to your customers."
+msgstr ""
+"Mobupay n'encaisse qu'en EUR et en XPF, et cet événement est en %(currency)s "
+": Mobupay ne sera pas proposé à vos clients."
+
+#: templates/pretix_mobupay/settings_content.html
+msgid ""
+"pretix generates the invoices of this event by itself: Mobupay will not issue"
+" any, so that a sale never carries two invoices."
+msgstr ""
+"pretix établit lui-même les factures de cet événement : Mobupay n'en établira"
+" aucune, pour qu'une vente ne porte jamais deux factures."
+
+#: templates/pretix_mobupay/settings_content.html
+msgid "Notification URL"
+msgstr "Adresse de notification"
+
+#: templates/pretix_mobupay/settings_content.html
+msgid ""
+"Sent automatically with every payment: there is nothing to register in your "
+"Mobupay merchant area."
+msgstr ""
+"Transmise automatiquement à chaque paiement : rien à enregistrer dans votre "
+"espace marchand Mobupay."
+
+#: templates/pretix_mobupay/settings_content.html
+msgid "Check connection"
+msgstr "Vérifier la connexion"
+
+#: templates/pretix_mobupay/settings_content.html
+msgid ""
+"Checks your API keys with Mobupay and fetches the webhook signing secrets. "
+"Changes that are not saved yet are not taken into account."
+msgstr ""
+"Vérifie vos clés API auprès de Mobupay et récupère les secrets de signature "
+"des webhooks. Les modifications non enregistrées ne sont pas prises en "
+"compte."
+
+#: views.py
+msgid "Your payment was not completed. You can try again from your order page."
+msgstr ""
+"Votre paiement n'a pas abouti. Vous pouvez réessayer depuis la page de votre "
+"commande."
+
+#: views.py
+msgid ""
+"We received your payment but could not confirm your order, as one of the "
+"products you ordered is sold out. Please contact the organizer."
+msgstr ""
+"Nous avons bien reçu votre paiement, mais votre commande n'a pas pu être "
+"confirmée car l'un des produits commandés est épuisé. Contactez "
+"l'organisateur."
+
+#: views.py
+msgid "The Mobupay plugin is not active for this event."
+msgstr "Le plugin Mobupay n'est pas activé pour cet événement."

@@ -1,0 +1,21 @@
+{% load i18n %}
+{% if info %}
+    <dl class="dl-horizontal">
+        {% if info.refundId %}
+            <dt>{% trans "Mobupay refund ID" %}</dt>
+            <dd><code>{{ info.refundId }}</code></dd>
+        {% endif %}
+        {% if info.status %}
+            <dt>{% trans "Status at Mobupay" %}</dt>
+            <dd>{{ info.status }}</dd>
+        {% endif %}
+        {% if info.source == "mobupay" %}
+            <dt>{% trans "Origin" %}</dt>
+            <dd>{% trans "Made from the Mobupay merchant area" %}</dd>
+        {% endif %}
+        {% if info.error %}
+            <dt>{% trans "Error" %}</dt>
+            <dd>{{ info.error }}</dd>
+        {% endif %}
+    </dl>
+{% endif %}

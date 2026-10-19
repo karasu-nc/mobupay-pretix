@@ -1,0 +1,52 @@
+name: Code Style
+
+on:
+  push:
+    branches: [ main, master ]
+    paths-ignore:
+      - 'pretix_mobupay/locale/**'
+      - 'pretix_mobupay/static/**'
+  pull_request:
+    branches: [ main, master ]
+    paths-ignore:
+      - 'pretix_mobupay/locale/**'
+      - 'pretix_mobupay/static/**'
+
+jobs:
+  style:
+    name: isort, flake8, black
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: pip install pretix isort flake8 black -e .
+      - name: Run isort
+        run: isort -c .
+      - name: Run flake8
+        run: flake8 .
+      - name: Run black
+        run: black --check .
+
+  packaging:
+    name: packaging
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install system dependencies
+        run: sudo apt update && sudo apt install -y gettext
+      - name: Install dependencies
+        run: pip install pretix twine check-manifest pretix-plugin-build setuptools build
+      - name: Run check-manifest
+        run: check-manifest .
+      - name: Build package
+        run: python -m build
+      - name: Check package
+        run: twine check dist/*

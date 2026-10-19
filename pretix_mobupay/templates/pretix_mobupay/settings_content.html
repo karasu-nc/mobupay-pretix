@@ -1,0 +1,43 @@
+{% load i18n %}
+<fieldset>
+    <legend>{% trans "Connection to Mobupay" %}</legend>
+    {% if not currency_supported %}
+        <div class="alert alert-danger">{% blocktrans trimmed with currency=currency %}
+            Mobupay only collects payments in EUR and XPF, and this event uses {{ currency }}: Mobupay will not be
+            offered to your customers.
+        {% endblocktrans %}</div>
+    {% endif %}
+    {% if invoicing_conflict %}
+        <div class="alert alert-warning">{% blocktrans trimmed %}
+            pretix generates the invoices of this event by itself: Mobupay will not issue any, so that a sale never
+            carries two invoices.
+        {% endblocktrans %}</div>
+    {% endif %}
+    {% for check in checks %}
+        <div class="alert alert-{{ check.css }}">{{ check.message }}</div>
+    {% endfor %}
+    {% if url_warning %}
+        <div class="alert alert-warning">{{ url_warning }}</div>
+    {% endif %}
+    <div class="form-group">
+        <label class="col-md-3 control-label" for="mobupay-webhook-url">{% trans "Notification URL" %}</label>
+        <div class="col-md-9">
+            <input id="mobupay-webhook-url" class="form-control" type="text" readonly value="{{ webhook_url }}">
+            <div class="help-block">{% blocktrans trimmed %}
+                Sent automatically with every payment: there is nothing to register in your Mobupay merchant area.
+            {% endblocktrans %}</div>
+        </div>
+    </div>
+    <div class="form-group">
+        <div class="col-md-9 col-md-offset-3">
+            <button type="submit" class="btn btn-default" formaction="{{ verify_url }}" formnovalidate>
+                <span class="fa fa-plug"></span>
+                {% trans "Check connection" %}
+            </button>
+            <div class="help-block">{% blocktrans trimmed %}
+                Checks your API keys with Mobupay and fetches the webhook signing secrets. Changes that are not saved
+                yet are not taken into account.
+            {% endblocktrans %}</div>
+        </div>
+    </div>
+</fieldset>

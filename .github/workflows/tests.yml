@@ -1,0 +1,44 @@
+name: Tests
+
+on:
+  push:
+    branches: [ main, master ]
+    paths-ignore:
+      - 'pretix_mobupay/locale/**'
+  pull_request:
+    branches: [ main, master ]
+    paths-ignore:
+      - 'pretix_mobupay/locale/**'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    name: pretix ${{ matrix.pretix }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Les deux bornes de la compatibilite annoncee (`pretix>=2026.6.0`) : une API
+        # absente de la plus ancienne (comme `OrderPayment.global_id`) ne passe pas
+        # inapercue.
+        pretix: [ "2026.6.*", "latest" ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install system dependencies
+        run: sudo apt update && sudo apt install -y gettext
+      - name: Install pretix
+        run: |
+          if [ "${{ matrix.pretix }}" = "latest" ]; then
+            pip install pretix
+          else
+            pip install "pretix==${{ matrix.pretix }}"
+          fi
+      - name: Install dependencies
+        run: pip install pytest pytest-django responses -e .
+      - name: Compile translations
+        run: make localecompile
+      - name: Run tests
+        run: pytest tests

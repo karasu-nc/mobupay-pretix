@@ -1,0 +1,51 @@
+[project]
+name = "pretix-mobupay"
+dynamic = ["version"]
+description = "Mobupay payment provider for pretix: hosted payment page, signed webhooks, refunds. Card payments in XPF and EUR for New Caledonia and the Pacific."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["pretix", "mobupay", "payment", "new-caledonia", "xpf"]
+authors = [
+    {name = "Mobulia Payment Solutions", email = "support@mobupay.nc"},
+]
+maintainers = [
+    {name = "Mobulia Payment Solutions", email = "support@mobupay.nc"},
+]
+classifiers = [
+    "Framework :: Django",
+    "Programming Language :: Python :: 3",
+    "Topic :: Office/Business :: Financial :: Point-Of-Sale",
+]
+
+dependencies = [
+    "requests",
+]
+
+[project.entry-points."pretix.plugin"]
+pretix_mobupay = "pretix_mobupay:PretixPluginMeta"
+
+[project.entry-points."distutils.commands"]
+build = "pretix_plugin_build.build:CustomBuild"
+
+[build-system]
+requires = [
+    "setuptools>=77",
+    "pretix-plugin-build",
+]
+
+[project.urls]
+homepage = "https://mobupay.nc"
+repository = "https://github.com/mobupay/mobupay-pretix"
+issues = "https://github.com/mobupay/mobupay-pretix/issues"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.dynamic]
+version = {attr = "pretix_mobupay.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["pretix*"]
+namespaces = false

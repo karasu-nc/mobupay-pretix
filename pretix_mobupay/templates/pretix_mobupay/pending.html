@@ -1,0 +1,20 @@
+{% load i18n %}
+{% comment %}
+    pretix affiche ce texte pour le dernier paiement d'une commande non payee, qu'il soit
+    en attente, cree ou echoue : il doit dire ce qui s'est REELLEMENT passe.
+{% endcomment %}
+{% if payment.state == "pending" %}
+    <p>{% blocktrans trimmed %}
+        Your payment is being confirmed by Mobupay. This usually only takes a moment: please reload this page shortly.
+        You will also receive an email as soon as your payment is confirmed.
+    {% endblocktrans %}</p>
+{% elif payment.state == "failed" %}
+    <p>{% blocktrans trimmed %}
+        Your card payment was not completed and no amount was charged. You can try again, with the same card or
+        another one, or choose another payment method.
+    {% endblocktrans %}</p>
+{% else %}
+    <p>{% blocktrans trimmed %}
+        You have not completed your payment on the secure payment page of Mobupay yet.
+    {% endblocktrans %}</p>
+{% endif %}

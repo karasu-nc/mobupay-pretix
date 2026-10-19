@@ -1,0 +1,49 @@
+{% load i18n %}
+{% if info %}
+    <dl class="dl-horizontal">
+        {% if info.paymentId %}
+            <dt>{% trans "Mobupay payment ID" %}</dt>
+            <dd><code>{{ info.paymentId }}</code></dd>
+        {% endif %}
+        {% if info.status %}
+            <dt>{% trans "Status at Mobupay" %}</dt>
+            <dd>{{ info.status }}</dd>
+        {% endif %}
+        {% if "testmode" in info %}
+            <dt>{% trans "Environment" %}</dt>
+            <dd>{% if info.testmode %}{% trans "Test" %}{% else %}{% trans "Live" %}{% endif %}</dd>
+        {% endif %}
+        {% if info.attempt and info.attempt > 1 %}
+            <dt>{% trans "Payment pages opened" %}</dt>
+            <dd>{{ info.attempt }}</dd>
+        {% endif %}
+        {% if info.invoicing %}
+            <dt>{% trans "Mobupay invoice" %}</dt>
+            <dd>
+                {% if info.invoicing == "requested" %}
+                    {% trans "Requested from Mobupay" %}
+                {% elif info.invoicing == "refused" %}
+                    {% trans "Not issued: the customer details are incomplete" %}
+                {% elif info.invoicing == "pretix_invoice_exists" %}
+                    {% trans "Not requested: the order already has a pretix invoice" %}
+                {% elif info.invoicing == "pretix_invoicing_active" %}
+                    {% trans "Not requested: pretix generates the invoices of this event" %}
+                {% elif info.invoicing == "partial_payment" %}
+                    {% trans "Not requested: this payment only covers part of the order" %}
+                {% else %}
+                    {{ info.invoicing }}
+                {% endif %}
+            </dd>
+        {% endif %}
+        {% if info.secondOf %}
+            <dt>{% trans "Second payment" %}</dt>
+            <dd>{% blocktrans trimmed with first=info.secondOf %}
+                Paid in addition to payment {{ first }}: the customer paid twice. You can refund this payment.
+            {% endblocktrans %}</dd>
+        {% endif %}
+        {% if info.error %}
+            <dt>{% trans "Error" %}</dt>
+            <dd>{{ info.error }}</dd>
+        {% endif %}
+    </dl>
+{% endif %}

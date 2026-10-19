@@ -1,0 +1,52 @@
+# Publie le paquet sur PyPI (`pretix-mobupay`) par Trusted Publishing (OIDC) : aucun
+# jeton PyPI stocké dans le dépôt. Prérequis : sur pypi.org, le projet doit déclarer ce
+# dépôt et ce workflow comme éditeur de confiance (Publishing, Add a new publisher,
+# workflow `publish.yml`, environnement `pypi`).
+#
+# Le paquet est construit par `pretix-plugin-build`, qui compile les traductions
+# (`.mo`) : elles ne sont pas versionnées.
+name: Publish to PyPI
+
+# Lance par release.yml, sur l'etiquette publiee ; ou a la main (Actions, Run workflow).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install system dependencies
+        run: sudo apt update && sudo apt install -y gettext
+      - name: Install build tools
+        run: pip install pretix pretix-plugin-build setuptools build twine
+      - name: Build
+        run: python -m build
+      - name: Check
+        run: |
+          twine check dist/*
+          # Les traductions compilées doivent être dans la roue.
+          python -c "import sys, zipfile, glob; names = zipfile.ZipFile(glob.glob('dist/*.whl')[0]).namelist(); sys.exit(0 if any(n.endswith('fr/LC_MESSAGES/django.mo') for n in names) else 'traduction française absente de la roue')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
