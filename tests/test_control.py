@@ -45,7 +45,6 @@ def form(**overrides):
         PREFIX + "invoicing": "no",
         PREFIX + "operation_type": "SERVICES",
         PREFIX + "_restrict_to_sales_channels": "web",
-        PREFIX + "api_base": "https://api.mobupay.nc",
     }
     data.update({PREFIX + k: v for k, v in overrides.items()})
     return {k: v for k, v in data.items() if v is not None}
@@ -95,9 +94,11 @@ def test_saving_checks_the_keys_and_fetches_the_secrets(client, admin, event, ap
     assert response.status_code == 302, errors(response)
     event.settings.flush()
     assert event.settings.get(PREFIX + "api_key_live") == "sk_live_nouvelle_cle"
-    assert event.settings.get(PREFIX + "webhook_secret_live") == "whsec_nouveau_live"
-    assert event.settings.get(PREFIX + "webhook_secret_test") == "whsec_nouveau_test"
-    assert event.settings.get(PREFIX + "check_live", as_type=dict)["status"] == "ok"
+    with scopes_disabled():
+        provider = event.get_payment_providers()["mobupay"]
+        assert provider.signing_secret(False) == "whsec_nouveau_live"
+        assert provider.signing_secret(True) == "whsec_nouveau_test"
+        assert provider.stored_check(False)["status"] == "ok"
     sent = [c.request.headers["Authorization"] for c in api.calls]
     assert sent == ["Bearer sk_live_nouvelle_cle", "Bearer " + TEST_KEY]
 

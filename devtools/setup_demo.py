@@ -4,7 +4,8 @@ Execute par `devtools/demo.sh setup`, dans le shell de pretix. Rejouable : ce qu
 existe deja n'est pas recree, les reglages Mobupay sont reposes.
 
 Variables d'environnement :
-    MOBUPAY_API_BASE   base de l'API (defaut : le simulateur, http://localhost:8765)
+    MOBUPAY_API_BASE   base de l'API, ecrite dans pretix.cfg par demo.sh (defaut : le
+                       simulateur, http://localhost:8765)
     MOBUPAY_LIVE_KEY   cle sk_live_ (defaut : une cle factice pour le simulateur ; vide :
                        l'evenement passe en mode test)
     MOBUPAY_TEST_KEY   cle sk_test_ (defaut : une cle factice pour le simulateur)
@@ -20,7 +21,6 @@ from i18nfield.strings import LazyI18nString
 from pathlib import Path
 from pretix.base.models import Event, Item, Organizer, Quota, Team, User
 
-API_BASE = os.environ.get("MOBUPAY_API_BASE", "http://localhost:8765")
 LIVE_KEY = os.environ.get("MOBUPAY_LIVE_KEY", "sk_live_simulateur")
 TEST_KEY = os.environ.get("MOBUPAY_TEST_KEY", "sk_test_simulateur")
 RUN = Path(os.environ["PRETIX_CONFIG_FILE"]).parent
@@ -73,13 +73,12 @@ with scopes_disabled():
 
     # Sans cle de production (recette contre l'environnement de test de Mobupay),
     # l'evenement passe en mode test : ses commandes partent avec la cle sk_test_.
-    if not LIVE_KEY and event.testmode is False:
-        event.testmode = True
+    if event.testmode != (not LIVE_KEY):
+        event.testmode = not LIVE_KEY
         event.save(update_fields=["testmode"])
     event.settings.set("payment_mobupay__enabled", True)
     event.settings.set("payment_mobupay_api_key_live", LIVE_KEY)
     event.settings.set("payment_mobupay_api_key_test", TEST_KEY)
-    event.settings.set("payment_mobupay_api_base", API_BASE)
     provider = event.get_payment_providers()["mobupay"]
     for testmode in (False, True):
         result = provider.check_key(testmode)

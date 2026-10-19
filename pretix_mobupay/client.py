@@ -66,6 +66,11 @@ class MobupayError(Exception):
         return self.status == 0
 
 
+class SignatureMissing(MobupayError):
+    """La requete ne porte aucune signature : ce n'est pas Mobupay qui l'envoie, inutile
+    de redemander le secret pour la verifier."""
+
+
 class MobupayClient:
     """Les cinq appels dont le plugin a besoin, et rien d'autre."""
 
@@ -238,17 +243,36 @@ def verify_signature(
             )
         signed = timestamp.encode("utf-8") + b"." + body_bytes
         expected = hmac.new(secret.encode("utf-8"), signed, hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(expected, signature_v2):
+        if not _same_signature(expected, signature_v2):
             raise MobupayError("Signature Mobupay (V2) invalide.")
         return _decode(body_bytes)
 
+    # Repli V1, garde comme le SDK PHP et le module Odoo pour un serveur qui n'enverrait
+    # pas encore la V2. Sans horodatage signe, une livraison interceptee peut etre
+    # rejouee : sans effet ici, chaque transition ne s'appliquant qu'une fois.
     signature_v1 = str(lowered.get("x-mobupay-signature") or "")
     if not signature_v1:
-        raise MobupayError("Signature Mobupay absente (ni V2 ni V1).")
+        raise SignatureMissing("Signature Mobupay absente (ni V2 ni V1).")
     expected = hmac.new(secret.encode("utf-8"), body_bytes, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, signature_v1):
+    if not _same_signature(expected, signature_v1):
         raise MobupayError("Signature Mobupay (V1) invalide.")
     return _decode(body_bytes)
+
+
+def has_signature(headers):
+    """La requete porte-t-elle une signature Mobupay (V2 ou V1) ?"""
+    names = {str(key).lower() for key in (headers or {}).keys()}
+    return bool(names & {"x-mobupay-signature-v2", "x-mobupay-signature"})
+
+
+def _same_signature(expected, received):
+    """Comparaison a temps constant. Une signature hors ASCII est fausse, pas une erreur :
+    `compare_digest` leverait une exception sur une chaine non ASCII forgee."""
+    try:
+        received = received.encode("ascii")
+    except UnicodeEncodeError:
+        return False
+    return hmac.compare_digest(expected.encode("ascii"), received)
 
 
 def sign(raw_body, secret, timestamp=None):
@@ -268,7 +292,7 @@ def sign(raw_body, secret, timestamp=None):
 def _decode(body_bytes):
     try:
         event = json.loads(body_bytes.decode("utf-8"))
-    except (ValueError, UnicodeDecodeError):
+    except (ValueError, UnicodeDecodeError, RecursionError):
         raise MobupayError("Corps de webhook Mobupay illisible (JSON invalide).")
     if not isinstance(event, dict):
         raise MobupayError("Corps de webhook Mobupay illisible (objet attendu).")

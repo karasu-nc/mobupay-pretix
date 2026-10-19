@@ -37,6 +37,10 @@ debug=true
 
 [database]
 backend=sqlite3
+
+# Base de l'API Mobupay : reglage de l'instance, jamais de l'evenement.
+[mobupay]
+api_base=${MOBUPAY_API_BASE:-http://localhost:8765}
 EOF
     python -m pretix migrate --noinput
     python -m pretix shell -c "exec(open('$HERE/setup_demo.py').read())"

@@ -78,6 +78,25 @@ def transition(status):
     return None
 
 
+#: Statuts d'un remboursement EXECUTE. « completed » est ce que rend l'environnement de
+#: test (recette du 2026-10-20) ; les autres valent pour un serveur qui les emploierait.
+REFUND_DONE_STATES = ("completed", "succeeded", "refunded", "partially_refunded")
+
+
+def refund_outcome(status):
+    """Issue d'un remboursement d'apres son statut : 'done' | 'refused' | 'pending'.
+
+    Un statut inconnu, ou absent, ne decide rien : le remboursement reste en cours, et
+    le webhook de Mobupay le conclura (`sync._reflect_refund`).
+    """
+    s = str(status or "").strip().lower()
+    if s in REFUND_DONE_STATES:
+        return "done"
+    if transition(s) in ("error", "cancel"):
+        return "refused"
+    return "pending"
+
+
 #: Ce que Mobupay ajoute au retour du client dans le parametre `status` : « success »
 #: apres un paiement abouti (constate en recette sur l'environnement de test de Mobupay,
 #: le 2026-10-20) ; les autres valeurs se lisent comme des statuts.
@@ -250,16 +269,47 @@ def session_expired(expires_at, now=None, margin_seconds=60):
     Une date illisible ou absente ne prouve rien : on considere la session vivante, et
     c'est le statut relu aupres de Mobupay qui tranche.
     """
-    if not expires_at:
+    moment = _parse_moment(expires_at) if expires_at else None
+    if moment is None:
         return False
-    try:
-        moment = datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
-    except ValueError:
-        return False
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=timezone.utc)
     now = now or datetime.now(timezone.utc)
     return (moment - now).total_seconds() < margin_seconds
+
+
+def _parse_moment(value):
+    try:
+        moment = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+#: Une page de paiement est-elle encore reglable apres son expiration annoncee ? On
+#: laisse une marge (horloges, paiement commence juste avant).
+SESSION_GRACE_SECONDS = 3600
+#: Sans date d'expiration connue, on relit une session close cote pretix un jour durant.
+SESSION_UNKNOWN_LIFETIME_SECONDS = 86400
+
+
+def session_may_still_pay(info, created, now=None):
+    """La page Mobupay d'un paiement que pretix a clos peut-elle encore etre reglee ?
+
+    pretix annule un paiement quand le client en relance un autre, ou que la commande
+    change ; la page Mobupay deja ouverte, elle, reste payable jusqu'a son expiration.
+    Tant qu'elle peut l'etre, il faut la relire : un paiement encaisse dessus ne doit pas
+    rester sans trace dans pretix.
+    """
+    info = info or {}
+    status = str(info.get("status") or "").strip().lower()
+    if status in CANCEL_STATES or status in REFUND_STATES:
+        return False  # expiree, annulee ou deja remboursee : plus rien a regler
+    now = now or datetime.now(timezone.utc)
+    expires = _parse_moment(info.get("expiresAt")) if info.get("expiresAt") else None
+    if expires is not None:
+        return (now - expires).total_seconds() < SESSION_GRACE_SECONDS
+    if created is None:
+        return False
+    return (now - created).total_seconds() < SESSION_UNKNOWN_LIFETIME_SECONDS
 
 
 def idempotency_key(external_id, fingerprint, attempt, suffix=""):

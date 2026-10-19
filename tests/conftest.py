@@ -21,12 +21,21 @@ from pretix.multidomain.urlreverse import eventreverse
 
 from pretix_mobupay import sync
 from pretix_mobupay.client import sign
+from pretix_mobupay.payment import key_fingerprint
 
 API = "https://api.mobupay.nc"
 LIVE_KEY = "sk_live_cle_de_production"
 TEST_KEY = "sk_test_cle_de_test"
 LIVE_SECRET = "whsec_secret_production"
 TEST_SECRET = "whsec_secret_test"
+
+
+def store_secret(event, env, key, secret):
+    """Pose un secret de signature tel que le plugin le range : lie a sa cle."""
+    event.settings.set("payment_mobupay_webhook_secret_" + env, secret)
+    event.settings.set(
+        "payment_mobupay_webhook_secret_%s_key" % env, key_fingerprint(key)
+    )
 
 
 @pytest.fixture
@@ -52,8 +61,8 @@ def event(organizer):
         event.settings.set("payment_mobupay__enabled", True)
         event.settings.set("payment_mobupay_api_key_live", LIVE_KEY)
         event.settings.set("payment_mobupay_api_key_test", TEST_KEY)
-        event.settings.set("payment_mobupay_webhook_secret_live", LIVE_SECRET)
-        event.settings.set("payment_mobupay_webhook_secret_test", TEST_SECRET)
+        store_secret(event, "live", LIVE_KEY, LIVE_SECRET)
+        store_secret(event, "test", TEST_KEY, TEST_SECRET)
         return event
 
 

@@ -18,7 +18,7 @@ from django.views import View
 from django.views.decorators.clickjacking import xframe_options_exempt
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
-from pretix.base.models import Order, OrderPayment
+from pretix.base.models import Order
 from pretix.base.services.locking import LockTimeoutException
 from pretix.control.permissions import EventPermissionRequiredMixin
 from pretix.helpers.http import redirect_to_url
@@ -43,8 +43,9 @@ def webhook(request, *args, **kwargs):
          de la commande visee (test ou production).
       3. 200 quand l'evenement ne nous concerne pas, sinon Mobupay rejoue
          indefiniment ; 403 pour une signature fausse, que Mobupay ne rejoue pas ; 503
-         quand pretix est occupe ou que notre secret manque, et 500 quand NOTRE code
-         echoue, pour que Mobupay rejoue au lieu de perdre la confirmation.
+         quand l'evenement ne peut pas etre traite MAINTENANT (pretix occupe, secret a
+         redemander, capture pas encore vue), et 500 quand NOTRE code echoue, pour que
+         Mobupay rejoue au lieu de perdre la confirmation.
     """
     provider = request.event.get_payment_providers().get(sync.IDENTIFIER)
     if provider is None:
@@ -55,26 +56,28 @@ def webhook(request, *args, **kwargs):
     # secret a utiliser : rien n'est applique avant que la signature soit verifiee.
     try:
         unverified = json.loads(raw.decode("utf-8") or "{}")
-    except (ValueError, UnicodeDecodeError):
+    except (ValueError, UnicodeDecodeError, RecursionError):
         unverified = {}
     data = unverified.get("data") if isinstance(unverified, dict) else None
     payment = sync.find_payment(request.event, data if isinstance(data, dict) else {})
 
     # Un evenement qui ne designe aucun paiement de cet evenement (autre instance,
-    # rejeu tardif) est verifie avec les deux secrets : on ne lit pas un contenu non
-    # authentifie, meme pour l'ignorer.
+    # rejeu tardif) est verifie avec les deux secrets, sans jamais redemander le secret
+    # a Mobupay : on ne lit pas un contenu non authentifie, meme pour l'ignorer.
     modes = [payment.order.testmode] if payment is not None else [False, True]
     event, error = None, None
     for testmode in modes:
         try:
-            event = sync.verify_event(provider, raw, request.headers, testmode)
+            event = sync.verify_event(
+                provider, raw, request.headers, testmode, refetch=payment is not None
+            )
             break
         except MobupayError as exc:
             error = exc
     if event is None:
-        if payment is not None and isinstance(error, sync.SecretUnavailable):
-            logger.error("Mobupay : webhook non vérifiable, aucun secret : %s", error)
-            return HttpResponse("signing secret unavailable", status=503)
+        if isinstance(error, sync.RetryLater):
+            logger.warning("Mobupay : webhook à rejouer plus tard : %s", error)
+            return HttpResponse("retry later", status=503)
         logger.warning("Mobupay : webhook rejeté : %s", error)
         return HttpResponse("invalid signature", status=403)
 
@@ -87,7 +90,7 @@ def webhook(request, *args, **kwargs):
 
     try:
         sync.handle_event(payment, event)
-    except LockTimeoutException:
+    except (LockTimeoutException, sync.RetryLater):
         return HttpResponse("busy, retry later", status=503)
     except Exception:  # noqa: BLE001 -- NOTRE code a echoue : Mobupay doit rejouer
         logger.exception(
@@ -119,10 +122,13 @@ class ReturnView(View):
         )
 
         result = None
-        if payment.state in sync.OPEN_STATES:
+        # Un paiement que pretix a clos (le client en a relance un autre) est relu lui
+        # aussi : sa page Mobupay, restee ouverte dans un onglet, a pu etre reglee.
+        if sync.pollable(payment):
             try:
                 result = sync.poll(payment, min_interval=2)
             except LockTimeoutException:
+                sync.mark_pending(payment)
                 messages.error(
                     request,
                     _(
@@ -132,21 +138,27 @@ class ReturnView(View):
                     ),
                 )
             payment.refresh_from_db()
+
+        if payment.state not in sync.PAID_STATES:
             # `status` est ajoute par Mobupay au retour. Il n'est PAS une preuve (il est
             # falsifiable) : il ne confirme rien.
             hint = logic.return_hint(request.GET.get("status"))
-            if payment.state == OrderPayment.PAYMENT_STATE_CREATED and hint == "done":
+            if hint == "done":
                 # Mobupay annonce un paiement abouti que la relecture ne voit pas encore :
                 # le client patiente au lieu de se voir proposer un second paiement. Le
                 # webhook ou la reprise periodique trancheront.
-                sync.mark_pending(payment)
-            elif payment.state in (
-                OrderPayment.PAYMENT_STATE_CANCELED,
-                OrderPayment.PAYMENT_STATE_FAILED,
-            ) or (
-                payment.state == OrderPayment.PAYMENT_STATE_CREATED
-                and hint in ("cancel", "error")
-            ):
+                if not sync.mark_pending(payment) and payment.state in (
+                    sync.CLOSED_STATES
+                ):
+                    messages.info(
+                        request,
+                        _(
+                            "Mobupay has not confirmed your payment yet. Your order "
+                            "will be updated as soon as it is: please reload this page "
+                            "in a moment."
+                        ),
+                    )
+            elif payment.state in sync.CLOSED_STATES or hint in ("cancel", "error"):
                 messages.warning(
                     request,
                     _(
@@ -156,12 +168,14 @@ class ReturnView(View):
                 )
 
         if result == "confirmed_quota_exceeded":
+            # pretix refuse de valider la commande : produit epuise, delai de paiement
+            # depasse, bon deja utilise... Le message reste general.
             messages.error(
                 request,
                 _(
-                    "We received your payment but could not confirm your order, as one "
-                    "of the products you ordered is sold out. Please contact the "
-                    "organizer."
+                    "We received your payment, but your order could not be confirmed "
+                    "automatically (for example because a product is sold out or the "
+                    "payment deadline has passed). Please contact the organizer."
                 ),
             )
 

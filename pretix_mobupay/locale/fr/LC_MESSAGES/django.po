@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: pretix-mobupay\n"
 "Report-Msgid-Bugs-To: support@mobupay.nc\n"
-"POT-Creation-Date: 2026-10-19 22:47+0000\n"
-"PO-Revision-Date: 2026-10-19 22:47+0000\n"
+"POT-Creation-Date: 2026-10-19 23:30+0000\n"
+"PO-Revision-Date: 2026-10-19 23:30+0000\n"
 "Last-Translator: Mobulia Payment Solutions <support@mobupay.nc>\n"
 "Language-Team: French\n"
 "Language: fr\n"
@@ -171,14 +171,6 @@ msgid ""
 msgstr ""
 "Code de la boutique Mobupay à laquelle rattacher ces paiements (par exemple "
 "PAITA). À remplir uniquement si la même clé API équipe plusieurs boutiques."
-
-#: payment.py
-msgid "API base URL"
-msgstr "Base API"
-
-#: payment.py
-msgid "Advanced. Only change this on instruction from Mobupay support."
-msgstr "Avancé. Ne modifier que sur instruction du support Mobupay."
 
 #: payment.py
 #, python-format
@@ -494,12 +486,13 @@ msgid "payment partially refunded"
 msgstr "paiement partiellement remboursé"
 
 #: signals.py
+#, python-brace-format
 msgid ""
-"The Mobupay payment was accepted, but the invoice could not be requested: the"
-" customer details are incomplete."
+"Mobupay refused the invoice request ({error}). The payment page was opened "
+"without it: Mobupay will not issue an invoice for this payment."
 msgstr ""
-"Paiement Mobupay accepté, mais la facture n'a pas pu être demandée : les "
-"coordonnées du client sont incomplètes."
+"Mobupay a refusé la demande de facture ({error}). La page de paiement a été "
+"ouverte sans elle : Mobupay n'établira pas de facture pour ce paiement."
 
 #: signals.py
 msgid ""
@@ -510,12 +503,17 @@ msgstr ""
 " automatiquement : vérifiez-le dans votre espace marchand Mobupay."
 
 #: signals.py
+#| msgid ""
+#| "Mobupay reported a payment with a different amount. It was not confirmed "
+#| "automatically: please check it in your Mobupay merchant area."
 msgid ""
-"Mobupay reported a refund for a payment that pretix had not confirmed. Please"
-" check it in your Mobupay merchant area."
+"Mobupay reports that this payment was captured and then fully refunded before"
+" pretix could confirm it. The payment has been closed: please check it in "
+"your Mobupay merchant area."
 msgstr ""
-"Mobupay a annoncé un remboursement sur un paiement que pretix n'avait pas "
-"confirmé. Vérifiez-le dans votre espace marchand Mobupay."
+"Mobupay indique que ce paiement a été encaissé puis entièrement remboursé "
+"avant que pretix ait pu le confirmer. Le paiement a été clos : vérifiez-le "
+"dans votre espace marchand Mobupay."
 
 #: signals.py
 msgid ""
@@ -587,8 +585,8 @@ msgid "Requested from Mobupay"
 msgstr "Demandée à Mobupay"
 
 #: templates/pretix_mobupay/control.html
-msgid "Not issued: the customer details are incomplete"
-msgstr "Non établie : les coordonnées du client sont incomplètes"
+msgid "Not issued: Mobupay refused the invoice request"
+msgstr "Non établie : Mobupay a refusé la demande de facture"
 
 #: templates/pretix_mobupay/control.html
 msgid "Not requested: the order already has a pretix invoice"
@@ -659,6 +657,21 @@ msgstr "Origine"
 msgid "Made from the Mobupay merchant area"
 msgstr "Fait depuis l'espace marchand Mobupay"
 
+#: templates/pretix_mobupay/refund_control.html
+msgid "Outcome"
+msgstr "Issue"
+
+#: templates/pretix_mobupay/refund_control.html
+msgid ""
+"Uncertain: Mobupay did not answer. Check in your Mobupay merchant area "
+"whether the refund was made before marking it as done or refunding again. If "
+"it was made, it will be completed here as soon as Mobupay notifies it."
+msgstr ""
+"Incertaine : Mobupay n'a pas répondu. Vérifiez dans votre espace marchand "
+"Mobupay si le remboursement a eu lieu avant de le marquer comme fait ou de "
+"rembourser à nouveau. S'il a eu lieu, il sera conclu ici dès que Mobupay le "
+"notifiera."
+
 #: templates/pretix_mobupay/settings_content.html
 msgid "Connection to Mobupay"
 msgstr "Connexion à Mobupay"
@@ -706,19 +719,31 @@ msgstr ""
 "compte."
 
 #: views.py
+msgid ""
+"Mobupay has not confirmed your payment yet. Your order will be updated as "
+"soon as it is: please reload this page in a moment."
+msgstr ""
+"Mobupay n'a pas encore confirmé votre paiement. Votre commande sera mise à "
+"jour dès qu'il le sera : rechargez cette page dans un instant."
+
+#: views.py
 msgid "Your payment was not completed. You can try again from your order page."
 msgstr ""
 "Votre paiement n'a pas abouti. Vous pouvez réessayer depuis la page de votre "
 "commande."
 
 #: views.py
+#| msgid ""
+#| "We received your payment but could not confirm your order, as one of the "
+#| "products you ordered is sold out. Please contact the organizer."
 msgid ""
-"We received your payment but could not confirm your order, as one of the "
-"products you ordered is sold out. Please contact the organizer."
+"We received your payment, but your order could not be confirmed automatically"
+" (for example because a product is sold out or the payment deadline has "
+"passed). Please contact the organizer."
 msgstr ""
 "Nous avons bien reçu votre paiement, mais votre commande n'a pas pu être "
-"confirmée car l'un des produits commandés est épuisé. Contactez "
-"l'organisateur."
+"validée automatiquement (par exemple parce qu'un produit est épuisé ou que le"
+" délai de paiement est dépassé). Contactez l'organisateur."
 
 #: views.py
 msgid "The Mobupay plugin is not active for this event."

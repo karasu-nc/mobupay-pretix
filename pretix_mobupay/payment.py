@@ -12,15 +12,25 @@ manuelle : une commande reelle ne part jamais avec une cle de test (rien ne sera
 encaisse), une commande de test jamais avec une cle de production (elle serait encaissee
 pour de vrai). Le secret de signature des webhooks est recupere tout seul, avec chaque
 cle.
+
+CE QUI EST OBTENU AVEC UNE CLE LUI RESTE LIE. Le secret de signature et le resultat de
+verification sont gardes avec l'empreinte de la cle qui les a obtenus, et ne valent
+que pour la cle ENREGISTREE. Sans ce lien, un formulaire de reglages rejete (la cle
+saisie n'est pas enregistree) laissait derriere lui le secret d'un autre compte : celui
+qui l'avait provoque pouvait signer de faux webhooks et marquer des commandes payees
+(relecture independante du 2026-10-20). La base de l'API est un reglage de l'instance,
+pour la meme raison (`configured_api_base`).
 """
 
 import logging
 from collections import OrderedDict
 from django import forms
+from django.conf import settings as django_settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.template.loader import get_template
 from django.urls import reverse
+from django.utils.crypto import salted_hmac
 from django.utils.timezone import now
 from django.utils.translation import gettext, gettext_lazy as _, pgettext
 from i18nfield.forms import I18nFormField, I18nTextInput
@@ -56,6 +66,28 @@ ALERT_CSS = {
     "warning": "warning",
     "error": "danger",
 }
+
+
+def configured_api_base():
+    """Base de l'API Mobupay : reglage de l'INSTANCE, jamais de l'evenement.
+
+    Elle vient de pretix.cfg (section `[mobupay]`, cle `api_base`) ou de la variable
+    `PRETIX_MOBUPAY_API_BASE`, que seul l'administrateur du serveur controle. Reglable
+    par evenement, elle permettait a quiconque peut modifier les moyens de paiement
+    d'envoyer les cles enregistrees, pourtant masquees, vers son propre serveur.
+    """
+    value = django_settings.CONFIG_FILE.get(
+        "mobupay", "api_base", fallback=DEFAULT_API_BASE
+    )
+    return (value or "").strip() or DEFAULT_API_BASE
+
+
+def key_fingerprint(key):
+    """Empreinte d'une cle, pour lui lier ce qu'on a obtenu avec. HMAC avec le secret de
+    l'instance : l'empreinte ne permet pas de retrouver la cle."""
+    return salted_hmac(
+        "pretix_mobupay.key", (key or "").strip(), algorithm="sha256"
+    ).hexdigest()[:16]
 
 
 class Mobupay(BasePaymentProvider):
@@ -96,9 +128,13 @@ class Mobupay(BasePaymentProvider):
         key = self.api_key(testmode)
         if not key:
             return None
+        return self._client_for(key, timeout)
+
+    @staticmethod
+    def _client_for(key, timeout=None):
         return MobupayClient(
             key,
-            api_base=self.settings.get("api_base") or DEFAULT_API_BASE,
+            api_base=configured_api_base(),
             timeout=timeout or SESSION_TIMEOUT,
             user_agent=USER_AGENT,
         )
@@ -108,59 +144,94 @@ class Mobupay(BasePaymentProvider):
         return "webhook_secret_test" if testmode else "webhook_secret_live"
 
     def signing_secret(self, testmode):
-        return self.settings.get(self._secret_setting(testmode)) or ""
+        """Secret de signature de l'environnement, s'il a ete obtenu avec la cle
+        ENREGISTREE. Obtenu avec une autre cle (formulaire rejete, cle changee depuis),
+        il ne vaut rien : on le redemandera avec la bonne."""
+        key = self.api_key(testmode)
+        if not key:
+            return ""
+        fingerprint = key_fingerprint(key)
+        name = self._secret_setting(testmode)
+        for slot in (name, name + "_pending"):
+            secret = self.settings.get(slot)
+            if secret and self.settings.get(slot + "_key") == fingerprint:
+                return secret
+        return ""
+
+    def _store_secret(self, testmode, key, secret):
+        """Range le secret avec l'empreinte de sa cle.
+
+        Obtenu avec une cle qui n'est pas (encore) enregistree, celle d'un formulaire en
+        cours de validation, il va dans un emplacement d'attente : il ne vaudra que si
+        cette cle est enregistree, et n'ecrase jamais le secret de la cle en place.
+        """
+        env = "test" if testmode else "live"
+        stored_key = (self.settings.get("api_key_" + env) or "").strip()
+        slot = self._secret_setting(testmode)
+        if key.strip() != stored_key:
+            slot += "_pending"
+        self.settings.set(slot, secret)
+        self.settings.set(slot + "_key", key_fingerprint(key))
 
     def refresh_signing_secret(self, testmode):
-        """Redemande le secret de signature a Mobupay, avec la cle de l'environnement."""
-        client = self.client(testmode, timeout=READ_TIMEOUT)
-        if client is None:
+        """Redemande le secret de signature a Mobupay, avec la cle enregistree."""
+        key = self.api_key(testmode)
+        if not key:
             return ""
         try:
-            secret = client.signing_secret()
+            secret = self._client_for(key, READ_TIMEOUT).signing_secret()
         except MobupayError as exc:
             logger.warning(
                 "Mobupay : récupération du secret de signature en échec : %s", exc
             )
             return ""
         if secret:
-            self.settings.set(self._secret_setting(testmode), secret)
+            self._store_secret(testmode, key, secret)
         return secret
 
-    def check_key(self, testmode, key=None, api_base=None):
-        """Verifie une cle aupres de Mobupay et pose son secret de signature.
+    def check_key(self, testmode, key=None):
+        """Verifie une cle aupres de Mobupay et recupere son secret de signature.
 
-        L'appel sert deux choses d'un coup : il pose le secret, et il PROUVE que la cle
-        est valide. Le resultat est garde pour etre affiche dans les reglages.
+        L'appel sert deux choses d'un coup : il obtient le secret, et il PROUVE que la
+        cle est valide. Secret et resultat sont gardes avec l'empreinte de la cle : ils
+        ne servent que si c'est bien elle qui est enregistree.
 
-        :return: `{'status': 'ok'|'missing'|'refused'|'unreachable'|'no_secret',
-            'message', 'checked_at'}`
+        :return: `{'status': 'ok'|'missing'|'wrong_environment'|'refused'|'unreachable'
+            |'no_secret', 'message', 'checked_at', 'key'}`
         """
         env = "test" if testmode else "live"
         if key is None:
             key = (self.settings.get("api_key_" + env) or "").strip()
         result = {"status": "missing", "message": "", "checked_at": now().isoformat()}
+        if key:
+            result["key"] = key_fingerprint(key)
         if key and not logic.key_matches_mode(key, testmode):
             result["status"] = "wrong_environment"
         elif key:
-            client = MobupayClient(
-                key,
-                api_base=api_base or self.settings.get("api_base") or DEFAULT_API_BASE,
-                timeout=READ_TIMEOUT,
-                user_agent=USER_AGENT,
-            )
             try:
-                secret = client.signing_secret()
+                secret = self._client_for(key, READ_TIMEOUT).signing_secret()
             except MobupayError as exc:
                 result["status"] = "refused" if exc.is_auth_error else "unreachable"
                 result["message"] = str(exc)
             else:
                 if secret:
-                    self.settings.set(self._secret_setting(testmode), secret)
+                    self._store_secret(testmode, key, secret)
                     result["status"] = "ok"
                 else:
                     result["status"] = "no_secret"
         self.settings.set("check_" + env, result)
         return result
+
+    def stored_check(self, testmode):
+        """Resultat de la derniere verification de la cle ENREGISTREE, ou None."""
+        env = "test" if testmode else "live"
+        key = (self.settings.get("api_key_" + env) or "").strip()
+        if not key:
+            return {"status": "missing"}
+        stored = self.settings.get("check_" + env, as_type=dict) or {}
+        if stored.get("key") != key_fingerprint(key):
+            return None
+        return stored
 
     # ── Reglages ────────────────────────────────────────────────────────────
 
@@ -250,13 +321,6 @@ class Mobupay(BasePaymentProvider):
             ),
             required=False,
         )
-        fields["api_base"] = forms.URLField(
-            label=_("API base URL"),
-            help_text=_(
-                "Advanced. Only change this on instruction from Mobupay support."
-            ),
-            required=False,
-        )
         return fields
 
     def settings_form_clean(self, cleaned_data):
@@ -296,11 +360,12 @@ class Mobupay(BasePaymentProvider):
         if errors:
             raise ValidationError(errors)
 
-        api_base = cleaned_data.get(prefix + "api_base") or None
+        # Les cles ne partent que vers l'API de l'instance. Ce que l'appel rapporte est
+        # lie a la cle qui l'a obtenu : sans effet si le formulaire n'est pas enregistre.
         for env, key in keys.items():
             if not key or logic.key_environment(key) != env:
                 continue  # le format est signale par le validateur du champ
-            result = self.check_key(env == "test", key=key, api_base=api_base)
+            result = self.check_key(env == "test", key=key)
             if result["status"] == "refused":
                 errors[prefix + "api_key_" + env] = _(
                     "Mobupay refused this key. Check that you copied it entirely and "
@@ -319,10 +384,7 @@ class Mobupay(BasePaymentProvider):
     def settings_content_render(self, request):
         checks = []
         for testmode in (False, True):
-            stored = self.settings.get(
-                "check_" + ("test" if testmode else "live"), as_type=dict
-            )
-            level, message = describe_check(testmode, stored)
+            level, message = describe_check(testmode, self.stored_check(testmode))
             checks.append({"css": ALERT_CSS[level], "message": message})
         invoicing = self.settings.get("invoicing") in logic.INVOICING_BY_MOBUPAY
         template = get_template("pretix_mobupay/settings_content.html")
@@ -546,7 +608,9 @@ class Mobupay(BasePaymentProvider):
             sync.external_id(payment), self._fingerprint(order), attempt
         )
         try:
-            session, invoicing_state = self._open_session(client, payload, key, payment)
+            session, invoicing_state, invoicing_error = self._open_session(
+                client, payload, key, payment
+            )
             checkout_url = session.get("checkoutUrl") or session.get("linkUrl")
             if not checkout_url:
                 raise MobupayError("Mobupay n'a pas renvoyé d'URL de paiement.")
@@ -571,8 +635,9 @@ class Mobupay(BasePaymentProvider):
                 )
             )
 
-        sync.update_info(
+        recorded = sync.record_session(
             payment,
+            previous_payment_id=info.get("paymentId") or "",
             paymentId=str(session.get("paymentId") or ""),
             sessionId=str(session.get("sessionId") or ""),
             checkoutUrl=checkout_url,
@@ -581,8 +646,20 @@ class Mobupay(BasePaymentProvider):
             attempt=attempt,
             testmode=order.testmode,
             invoicing=invoicing_state or invoicing_reason or "",
+            invoicingError=invoicing_error,
             degraded=built["degraded"],
         )
+        if not recorded:
+            # La session precedente vient d'etre reglee (webhook arrive pendant
+            # l'ouverture de celle-ci) : on n'envoie pas le client sur une seconde page
+            # payable, et on garde la reference du paiement REELLEMENT regle.
+            logger.warning(
+                "Mobupay : %s confirmé pendant l'ouverture d'une nouvelle session, "
+                "session %s abandonnée.",
+                payment.full_id,
+                session.get("paymentId"),
+            )
+            return None
         return self._redirect(request, checkout_url)
 
     def _resume_session(self, request, payment, client, info):
@@ -609,6 +686,9 @@ class Mobupay(BasePaymentProvider):
             try:
                 sync.apply_data(payment, data)
             except LockTimeoutException:
+                # Le client patiente au lieu de se voir proposer un second paiement ;
+                # le webhook ou la reprise confirmeront.
+                sync.mark_pending(payment)
                 raise PaymentException(
                     _(
                         "We received your payment but could not mark your order as "
@@ -669,9 +749,11 @@ class Mobupay(BasePaymentProvider):
         """Cree la session, avec la ceinture de securite de facturation.
 
         UN PAIEMENT NE DOIT JAMAIS ECHOUER POUR UN MOTIF DE FACTURATION. Si l'API refuse
-        faute de mentions obligatoires, on retente une fois sans la demande de facture :
-        l'organisateur encaisse, et l'anomalie reste dans le journal de la commande. La
-        nouvelle tentative a sa propre cle d'idempotence : la premiere n'a rien cree.
+        la demande de facture, on retente une fois sans elle : l'organisateur encaisse,
+        et le motif reste dans le journal de la commande. La nouvelle tentative a sa
+        propre cle d'idempotence : la premiere n'a rien cree.
+
+        :return: (session, etat de la facturation, motif du refus)
         """
         try:
             session = client.create_session(payload, key)
@@ -692,8 +774,9 @@ class Mobupay(BasePaymentProvider):
                 "pretix_mobupay.invoice_not_requested",
                 data={"local_id": payment.local_id, "error": str(exc)},
             )
-            return session, "refused"
-        return session, ("requested" if "invoicing" in payload["order"] else None)
+            return session, "refused", str(exc)
+        state = "requested" if "invoicing" in payload["order"] else None
+        return session, state, ""
 
     def _redirect(self, request, url):
         """Dans le widget pretix, la page de paiement s'ouvre hors du cadre : une page
@@ -803,13 +886,30 @@ class Mobupay(BasePaymentProvider):
         try:
             with transaction.atomic():
                 OrderPayment.objects.select_for_update(of=OF_SELF).get(pk=payment.pk)
-                body = client.refund(
-                    payment_id,
-                    amount_minor=to_minor_units(refund.amount, currency),
-                    reason=reason,
-                    idempotency_key=key,
-                )
-                status = str(body.get("status") or "succeeded").lower()
+                try:
+                    body = client.refund(
+                        payment_id,
+                        amount_minor=to_minor_units(refund.amount, currency),
+                        reason=reason,
+                        idempotency_key=key,
+                    )
+                except MobupayError as exc:
+                    if not (exc.is_network_error or exc.status >= 500):
+                        raise
+                    # ISSUE INCERTAINE : Mobupay a pu rembourser sans que la reponse
+                    # arrive. Marquer le remboursement en echec inviterait a le refaire,
+                    # avec une nouvelle cle d'idempotence : le client serait rembourse
+                    # deux fois. Il reste a faire ; le webhook du remboursement, s'il a
+                    # eu lieu, le conclura (`sync._reflect_refund`).
+                    logger.warning(
+                        "Mobupay : issue incertaine du remboursement %s : %s",
+                        refund.full_id,
+                        exc,
+                    )
+                    refund.info_data = {"error": str(exc), "uncertain": True}
+                    refund.save(update_fields=["info"])
+                    return
+                status = str(body.get("status") or "").lower()
                 refund.info_data = {
                     "refundId": str(body.get("id") or body.get("refundId") or ""),
                     "status": status,
@@ -817,12 +917,12 @@ class Mobupay(BasePaymentProvider):
                     "originalCurrency": body.get("originalCurrency"),
                 }
                 refund.save(update_fields=["info"])
-                transition = logic.transition(status)
-                if transition in ("error", "cancel"):
+                outcome = logic.refund_outcome(status)
+                if outcome == "refused":
                     raise MobupayError("Remboursement refusé (%s)." % status)
-                if transition in ("waiting", "processing"):
-                    # Remboursement accepte mais pas encore execute : le webhook de
-                    # Mobupay le marquera fait (`sync._reflect_refund`).
+                if outcome == "pending":
+                    # Accepte mais pas (encore) execute, ou statut inconnu : le webhook
+                    # de Mobupay le marquera fait.
                     refund.state = OrderRefund.REFUND_STATE_TRANSIT
                     refund.save(update_fields=["state"])
                 else:

@@ -10,7 +10,6 @@ from pretix.base.signals import (
 from pretix.helpers.periodic import minimum_interval
 
 from . import logic
-from .client import DEFAULT_API_BASE
 
 
 @receiver(register_payment_providers, dispatch_uid="payment_mobupay")
@@ -24,9 +23,9 @@ def register_payment_provider(sender, **kwargs):
 @minimum_interval(minutes_after_success=5, minutes_after_error=5)
 def poll_pending_payments(sender, **kwargs):
     """Reprise : rattrape les paiements encaisses dont le webhook ne s'est pas vu."""
-    from .sync import poll_pending
+    from .tasks import poll_pending_payments as task
 
-    poll_pending()
+    task.apply_async()
 
 
 @receiver(event_live_issues, dispatch_uid="payment_mobupay_live_issues")
@@ -69,16 +68,17 @@ STATUS_LABELS = {
 @log_entry_types.new_from_dict(
     {
         "pretix_mobupay.invoice_not_requested": _(
-            "The Mobupay payment was accepted, but the invoice could not be requested: "
-            "the customer details are incomplete."
+            "Mobupay refused the invoice request ({error}). The payment page was "
+            "opened without it: Mobupay will not issue an invoice for this payment."
         ),
         "pretix_mobupay.amount_mismatch": _(
             "Mobupay reported a payment with a different amount. It was not confirmed "
             "automatically: please check it in your Mobupay merchant area."
         ),
-        "pretix_mobupay.refund_unconfirmed": _(
-            "Mobupay reported a refund for a payment that pretix had not confirmed. "
-            "Please check it in your Mobupay merchant area."
+        "pretix_mobupay.refunded_before_confirmation": _(
+            "Mobupay reports that this payment was captured and then fully refunded "
+            "before pretix could confirm it. The payment has been closed: please check "
+            "it in your Mobupay merchant area."
         ),
         "pretix_mobupay.second_payment": _(
             "Mobupay reported a second payment for this order. It has been recorded as "
@@ -110,4 +110,3 @@ settings_hierarkey.add_default("payment_mobupay_invoicing", "no", str)
 settings_hierarkey.add_default(
     "payment_mobupay_operation_type", logic.DEFAULT_OPERATION_TYPE, str
 )
-settings_hierarkey.add_default("payment_mobupay_api_base", DEFAULT_API_BASE, str)

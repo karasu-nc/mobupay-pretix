@@ -430,7 +430,12 @@ def test_partial_refund(provider, paid_payment, api):
     api.add(
         "POST",
         API + "/api/v1/payments/pay_1/refund",
-        json={"id": "re_1", "originalAmount": 2500, "originalCurrency": "XPF"},
+        json={
+            "id": "re_1",
+            "status": "completed",
+            "originalAmount": 2500,
+            "originalCurrency": "XPF",
+        },
     )
     refund = make_refund(paid_payment, Decimal("2500"))
     with scopes_disabled():
@@ -500,7 +505,10 @@ def test_resume_when_pretix_is_busy_shows_a_message(provider, payment, api):
         API + "/api/v1/payments/pay_1",
         json=remote_payment(payment, status="captured"),
     )
+    from django.utils import translation
+
     with (
+        translation.override("en"),
         mock.patch.object(OrderPayment, "confirm", side_effect=LockTimeoutException()),
         pytest.raises(PaymentException, match="busy"),
     ):

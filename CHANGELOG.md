@@ -33,3 +33,28 @@ simulateur local ; tests automatisés sur pretix 2026.6 et 2026.8.
 - Traduction française complète.
 - `transit` est traité comme un paiement encaissé (fonds en route vers le marchand),
   comme dans les SDK Flutter, Saleor et Sylius.
+
+Durcissement après une relecture indépendante du code (2026-10-20) :
+
+- La base de l'API Mobupay est un réglage de l'instance (`pretix.cfg`, section
+  `[mobupay]`), plus de l'événement : un membre d'équipe autorisé à modifier les modes de
+  paiement pouvait sinon envoyer les clés enregistrées vers son propre serveur.
+- Le secret de signature et le résultat de vérification sont liés à la clé qui les a
+  obtenus : un formulaire de réglages rejeté ne peut plus laisser derrière lui un secret
+  permettant de forger des webhooks.
+- Un paiement que pretix a annulé (relance, commande modifiée) est encore relu tant que
+  sa page Mobupay peut être réglée : un paiement fait dans un ancien onglet n'est plus
+  perdu.
+- Une nouvelle session n'écrase plus un paiement confirmé entre-temps.
+- Un remboursement dont Mobupay n'a pas confirmé l'issue (délai, erreur serveur) reste à
+  faire au lieu d'échouer, ce qui évitait un double remboursement ; son webhook le
+  conclut. Un statut de remboursement inconnu ne vaut plus remboursement fait.
+- Un remboursement annoncé avant la capture est rejoué (503) au lieu d'être perdu ; un
+  paiement relu « remboursé en partie » est confirmé, « remboursé en totalité » est clos.
+- Webhook : redemande du secret réservée aux paiements connus, 503 quand elle est
+  impossible ; requêtes forgées qui provoquaient une erreur 500 (signature non ASCII,
+  JSON trop imbriqué, numéro démesuré) désormais refusées.
+- Reprise périodique dans une tâche Celery, bornée (une minute, arrêt si Mobupay ne
+  répond plus) et tournante.
+- Textes corrigés : motif réel d'un refus de facturation, commande non validée sans
+  prétendre à un produit épuisé.

@@ -13,6 +13,14 @@
             <dt>{% trans "Origin" %}</dt>
             <dd>{% trans "Made from the Mobupay merchant area" %}</dd>
         {% endif %}
+        {% if info.uncertain %}
+            <dt>{% trans "Outcome" %}</dt>
+            <dd><span class="text-warning">{% blocktrans trimmed %}
+                Uncertain: Mobupay did not answer. Check in your Mobupay merchant area whether the refund was made
+                before marking it as done or refunding again. If it was made, it will be completed here as soon as
+                Mobupay notifies it.
+            {% endblocktrans %}</span></dd>
+        {% endif %}
         {% if info.error %}
             <dt>{% trans "Error" %}</dt>
             <dd>{{ info.error }}</dd>

@@ -10,9 +10,14 @@ le relais : au retour du client, puis par la tache periodique de pretix (au plus
 les cinq minutes) pour ce que personne n'a vu. Un paiement encaisse ne laisse jamais une
 commande en attente.
 
+Elle relit aussi les paiements que pretix a ANNULES ou que Mobupay a refuses tant que
+leur page de paiement peut encore etre reglee : pretix annule un paiement quand le
+client en relance un autre ou que la commande change, mais la page Mobupay deja ouverte
+reste payable jusqu'a son expiration.
+
 Ce module ne leve JAMAIS une erreur Mobupay vers ses appelants : une relecture qui
-echoue doit laisser la page du client s'afficher. Seules remontent les erreurs de pretix
-qui demandent de rejouer (`LockTimeoutException`).
+echoue doit laisser la page du client s'afficher. Seules remontent les erreurs qui
+demandent de rejouer (`LockTimeoutException` de pretix, `RetryLater`).
 """
 
 import json
@@ -24,11 +29,16 @@ from django.core.cache import cache
 from django.db import transaction
 from django.utils.timezone import now
 from django_scopes import scopes_disabled
-from pretix.base.models import Order, OrderPayment, OrderRefund, Quota
+from pretix.base.models import OrderPayment, OrderRefund, Quota
 from pretix.helpers import OF_SELF
 
 from . import logic
-from .client import MobupayError, verify_signature
+from .client import (
+    MobupayError,
+    SignatureMissing,
+    has_signature,
+    verify_signature,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -39,19 +49,30 @@ MAX_REMEMBERED_EVENTS = 20
 #: pas indefiniment.
 POLL_MIN_AGE = timedelta(minutes=2)
 POLL_MAX_AGE = timedelta(days=7)
+#: Budget d'une reprise : elle tourne dans la tache periodique de pretix, qu'une panne
+#: de Mobupay ne doit pas retenir des minutes durant.
+POLL_BATCH = 50
+POLL_BUDGET_SECONDS = 60
+POLL_MAX_NETWORK_ERRORS = 3
 #: Au plus une redemande du secret de signature toutes les dix minutes, par evenement
 #: et par environnement.
 SECRET_REFETCH_INTERVAL = 600
 
 OPEN_STATES = (OrderPayment.PAYMENT_STATE_CREATED, OrderPayment.PAYMENT_STATE_PENDING)
+#: Paiements clos COTE PRETIX, dont la page Mobupay peut encore etre reglee.
+CLOSED_STATES = (
+    OrderPayment.PAYMENT_STATE_CANCELED,
+    OrderPayment.PAYMENT_STATE_FAILED,
+)
 PAID_STATES = (
     OrderPayment.PAYMENT_STATE_CONFIRMED,
     OrderPayment.PAYMENT_STATE_REFUNDED,
 )
 
-#: `external_id()` : ORGANISATEUR-EVENEMENT-CODE-P-n. Les codes de commande
-#: pretix n'ont pas de tiret, les slugs si : on lit depuis la fin.
-_GLOBAL_ID = re.compile(r"-([A-Z0-9]+)-P-(\d+)$")
+#: `external_id()` : ORGANISATEUR-EVENEMENT-CODE-P-n. Les codes de commande pretix n'ont
+#: pas de tiret, les slugs si : on lit depuis la fin. Le numero est borne : un
+#: `int()` de plusieurs milliers de chiffres leve une erreur (requete forgee).
+_GLOBAL_ID = re.compile(r"-([A-Z0-9]+)-P-(\d{1,9})$")
 
 
 def external_id(obj):
@@ -65,13 +86,21 @@ def external_id(obj):
     return "%s-%s-%s" % (event.organizer.slug.upper(), event.slug.upper(), obj.full_id)
 
 
-class SecretUnavailable(MobupayError):
-    """Aucun secret pour verifier : c'est NOTRE configuration qui manque, pas la
-    signature qui est fausse. Le webhook repond 503 pour que Mobupay rejoue plus tard,
-    plutot que 403, qu'il ne rejoue jamais."""
+class RetryLater(MobupayError):
+    """L'evenement ne peut pas etre traite MAINTENANT (secret a redemander, capture pas
+    encore vue...). Le webhook repond 503 pour que Mobupay rejoue plus tard, plutot que
+    403 ou 200, apres lesquels il ne rejoue jamais."""
 
 
 # ── Donnees du paiement ─────────────────────────────────────────────────────
+
+
+def _locked(payment):
+    return (
+        OrderPayment.objects.select_for_update(of=OF_SELF)
+        .select_related("order", "order__event")
+        .get(pk=payment.pk)
+    )
 
 
 def update_info(payment, **changes):
@@ -81,7 +110,7 @@ def update_info(payment, **changes):
     evite qu'une ecriture efface l'autre.
     """
     with transaction.atomic():
-        locked = OrderPayment.objects.select_for_update(of=OF_SELF).get(pk=payment.pk)
+        locked = _locked(payment)
         info = locked.info_data
         info.update(changes)
         locked.info_data = info
@@ -90,11 +119,36 @@ def update_info(payment, **changes):
     return info
 
 
+def record_session(payment, previous_payment_id, **changes):
+    """Enregistre la session qui vient d'etre ouverte, si rien n'a bouge entre-temps.
+
+    Entre la lecture du paiement et la reponse de Mobupay, un webhook a pu confirmer la
+    session precedente. Ecraser alors sa reference perdrait le paiement REELLEMENT
+    regle (un remboursement viserait la mauvaise session) et enverrait le client sur une
+    seconde page payable.
+
+    :return: True si la session est enregistree, False si le paiement a change.
+    """
+    with transaction.atomic():
+        locked = _locked(payment)
+        info = locked.info_data
+        if (
+            locked.state != OrderPayment.PAYMENT_STATE_CREATED
+            or (info.get("paymentId") or "") != previous_payment_id
+        ):
+            return False
+        info.update(changes)
+        locked.info_data = info
+        locked.save(update_fields=["info"])
+    payment.info = locked.info
+    return True
+
+
 def mark_pending(payment):
     """Fait patienter le client : le paiement passe en attente de confirmation, sans
     RIEN confirmer. Seul un paiement encore ouvert peut l'etre."""
     with transaction.atomic():
-        locked = OrderPayment.objects.select_for_update(of=OF_SELF).get(pk=payment.pk)
+        locked = _locked(payment)
         if locked.state != OrderPayment.PAYMENT_STATE_CREATED:
             return False
         locked.state = OrderPayment.PAYMENT_STATE_PENDING
@@ -105,7 +159,7 @@ def mark_pending(payment):
 
 def remember_event(payment, event_id):
     with transaction.atomic():
-        locked = OrderPayment.objects.select_for_update(of=OF_SELF).get(pk=payment.pk)
+        locked = _locked(payment)
         info = locked.info_data
         events = [e for e in info.get("events") or [] if e != event_id]
         info["events"] = (events + [event_id])[-MAX_REMEMBERED_EVENTS:]
@@ -127,17 +181,21 @@ def apply_data(payment, data, event_type=""):
     data = data or {}
     transition = logic.transition_for(data, event_type)
     if transition == "refund":
-        return _reflect_refund(payment, data)
+        if event_type or data.get("refundId"):
+            return _reflect_refund(payment, data)
+        # Paiement RELU par la reprise : encaisse, puis rembourse chez Mobupay. En partie,
+        # l'argent garde est un encaissement a enregistrer (le webhook du remboursement
+        # le reflete ensuite) ; en totalite, il ne reste rien a confirmer.
+        if logic.status_of(data) == "partially_refunded":
+            transition = "done"
+        else:
+            transition = "refunded"
 
     status = logic.status_of(data, event_type)
     remote_id = logic.payment_id_of(data)
 
     with transaction.atomic():
-        payment = (
-            OrderPayment.objects.select_for_update(of=OF_SELF)
-            .select_related("order", "order__event")
-            .get(pk=payment.pk)
-        )
+        payment = _locked(payment)
         info = payment.info_data
         current_id = info.get("paymentId") or ""
         same_session = not remote_id or not current_id or remote_id == current_id
@@ -168,6 +226,8 @@ def apply_data(payment, data, event_type=""):
             info["status"] = status
         payment.info_data = info
 
+        if transition == "refunded":
+            return _refunded_before_confirmation(payment, remote_id)
         if transition == "waiting":
             payment.save(update_fields=["info"])
             return "waiting"
@@ -234,12 +294,30 @@ def _confirm(payment, info, data, status, remote_id, same_session):
         payment.confirm()
     except Quota.QuotaExceededException:
         # Le paiement est enregistre comme confirme ; pretix laisse la commande non
-        # payee faute de place, et l'organisateur decide (rembourser ou forcer).
+        # payee (produit epuise, delai de paiement depasse) et l'organisateur decide.
         logger.info(
-            "Mobupay : paiement %s confirmé, mais quota épuisé.", payment.full_id
+            "Mobupay : paiement %s confirmé, mais commande non validée.",
+            payment.full_id,
         )
         return "confirmed_quota_exceeded"
     return "confirmed"
+
+
+def _refunded_before_confirmation(payment, remote_id):
+    """La reprise trouve un paiement encaisse puis rembourse EN TOTALITE chez Mobupay,
+    avant que pretix l'ait jamais confirme : il n'y a rien a valider (confirmer
+    enverrait les billets d'un paiement rendu). Le paiement est clos, et l'organisateur
+    prevenu une fois."""
+    if payment.state in OPEN_STATES:
+        payment.state = OrderPayment.PAYMENT_STATE_CANCELED
+        payment.save(update_fields=["state", "info"])
+    else:
+        payment.save(update_fields=["info"])
+    payment.order.log_action(
+        "pretix_mobupay.refunded_before_confirmation",
+        data={"local_id": payment.local_id, "paymentId": remote_id},
+    )
+    return "refunded_before_confirmation"
 
 
 def _record_second_payment(payment, data, status, remote_id):
@@ -328,18 +406,13 @@ def _reflect_refund(payment, data):
             payment.full_id,
         )
         return "refund_currency_mismatch"
+    amount = logic.from_minor_units(refund["amount_minor"], currency)
 
     with transaction.atomic():
-        locked = (
-            OrderPayment.objects.select_for_update(of=OF_SELF)
-            .select_related("order", "order__event")
-            .get(pk=payment.pk)
-        )
+        locked = _locked(payment)
         if locked.state not in PAID_STATES:
-            order.log_action(
-                "pretix_mobupay.refund_unconfirmed",
-                data={"local_id": locked.local_id, "refundId": refund["refund_id"]},
-            )
+            # La capture n'est pas encore vue (webhook en retard ou perdu) : refleter
+            # le remboursement maintenant le perdrait. Le webhook la rejouera.
             return "refund_unconfirmed"
         for known in locked.refunds.all():
             if known.info_data.get("refundId") != refund["refund_id"]:
@@ -352,8 +425,27 @@ def _reflect_refund(payment, data):
                 known.done()
                 return "refund_done"
             return "refund_known"
+        for pending in locked.refunds.filter(
+            provider=IDENTIFIER,
+            state__in=(
+                OrderRefund.REFUND_STATE_CREATED,
+                OrderRefund.REFUND_STATE_TRANSIT,
+            ),
+        ):
+            if not pending.info_data.get("refundId") and pending.amount == amount:
+                # Lance depuis pretix, mais la reponse de Mobupay s'est perdue (issue
+                # incertaine) : c'est lui. On le conclut au lieu d'en creer un second.
+                pending.info_data = dict(
+                    pending.info_data,
+                    refundId=refund["refund_id"],
+                    status=logic.status_of(data) or "refunded",
+                    uncertain=False,
+                )
+                pending.save(update_fields=["info"])
+                pending.done()
+                return "refund_adopted"
         locked.create_external_refund(
-            amount=logic.from_minor_units(refund["amount_minor"], currency),
+            amount=amount,
             info=json.dumps(
                 {
                     "refundId": refund["refund_id"],
@@ -369,16 +461,32 @@ def _reflect_refund(payment, data):
 # ── Relecture : ne jamais dependre du seul webhook ──────────────────────────
 
 
+def pollable(payment, moment=None):
+    """Ce paiement merite-t-il d'etre relu ?
+
+    Ouvert : oui. Clos cote pretix (annule, refuse) : tant que sa page Mobupay peut
+    encore etre reglee.
+    """
+    info = payment.info_data
+    if not info.get("paymentId"):
+        return False
+    if payment.state in OPEN_STATES:
+        return True
+    if payment.state in CLOSED_STATES:
+        return logic.session_may_still_pay(info, payment.created, moment or now())
+    return False
+
+
 def poll(payment, min_interval=2, timeout=10):
     """Relit l'etat REEL du paiement aupres de Mobupay, et l'applique.
 
     `min_interval` etrangle les relectures d'un meme paiement (un client qui recharge
     sa page de retour ne doit pas marteler l'API).
+
+    :return: ce qui a ete applique, "unreachable" si Mobupay n'a pas repondu, ou None
+        s'il n'y avait rien a relire.
     """
-    if payment.state not in OPEN_STATES:
-        return None
-    remote_id = payment.info_data.get("paymentId")
-    if not remote_id:
+    if not pollable(payment):
         return None
     if min_interval and not cache.add(
         "pretix_mobupay_poll_%s" % payment.pk, 1, min_interval
@@ -391,10 +499,10 @@ def poll(payment, min_interval=2, timeout=10):
     if client is None:
         return None
     try:
-        remote = client.get_payment(remote_id)
+        remote = client.get_payment(payment.info_data["paymentId"])
     except MobupayError as exc:
         logger.info("Mobupay : relecture impossible pour %s : %s", payment.full_id, exc)
-        return None
+        return "unreachable" if exc.is_network_error or exc.status >= 500 else None
     data = logic.payment_to_data(remote, external_id(payment))
     if not data.get("status"):
         return None
@@ -402,32 +510,48 @@ def poll(payment, min_interval=2, timeout=10):
 
 
 @scopes_disabled()
-def poll_pending(batch_size=100):
+def poll_pending(batch_size=POLL_BATCH, budget_seconds=POLL_BUDGET_SECONDS):
     """Rattrape les paiements dont personne ne regarde la page de retour.
 
-    Bornee des deux cotes : on laisse d'abord au webhook le temps d'arriver (deux
-    minutes), et on ne remonte pas indefiniment (sept jours). Les plus recents d'abord :
-    ce sont eux qu'un client attend.
+    Bornee de tous cotes : on laisse d'abord au webhook le temps d'arriver (deux
+    minutes), on ne remonte pas indefiniment (sept jours), et une reprise s'arrete au
+    bout d'une minute, ou des que Mobupay ne repond plus. Les paiements jamais relus
+    passent d'abord, puis les plus anciennement relus : aucun n'attend indefiniment
+    derriere les autres.
     """
     moment = now()
-    payments = (
-        OrderPayment.objects.filter(
-            provider=IDENTIFIER,
-            state__in=OPEN_STATES,
-            created__lt=moment - POLL_MIN_AGE,
-            created__gt=moment - POLL_MAX_AGE,
-            info__contains='"paymentId"',
-            order__status__in=(Order.STATUS_PENDING, Order.STATUS_EXPIRED),
-        )
-        .select_related("order", "order__event", "order__event__organizer")
-        .order_by("-created")[:batch_size]
-    )
+    candidates = OrderPayment.objects.filter(
+        provider=IDENTIFIER,
+        state__in=OPEN_STATES + CLOSED_STATES,
+        created__lt=moment - POLL_MIN_AGE,
+        created__gt=moment - POLL_MAX_AGE,
+        info__contains='"paymentId"',
+    ).select_related("order", "order__event", "order__event__organizer")
+    due = sorted(
+        (p for p in candidates if pollable(p, moment)),
+        key=lambda p: (p.info_data.get("polledAt") or "", p.created),
+    )[:batch_size]
+
+    started = time.monotonic()
+    network_errors = 0
     done = 0
-    for payment in payments:
+    for payment in due:
+        if time.monotonic() - started > budget_seconds:
+            logger.info(
+                "Mobupay : budget de la reprise épuisé, suite au prochain passage."
+            )
+            break
         try:
             result = poll(payment, min_interval=0)
         except Exception:  # noqa: BLE001 -- un paiement ne doit pas bloquer les autres
             logger.exception("Mobupay : reprise en échec pour %s", payment.full_id)
+            result = None
+        update_info(payment, polledAt=now().isoformat())
+        if result == "unreachable":
+            network_errors += 1
+            if network_errors >= POLL_MAX_NETWORK_ERRORS:
+                logger.warning("Mobupay injoignable : reprise interrompue.")
+                break
             continue
         if result is not None:
             logger.info("Mobupay : reprise de %s : %s", payment.full_id, result)
@@ -441,9 +565,9 @@ def poll_pending(batch_size=100):
 def find_payment(event, data):
     """Paiement pretix vise par une donnee Mobupay, ou `None`.
 
-    `externalId` designe le paiement pretix (`external_id()`). Un second paiement enregistre
-    a part (`_record_second_payment`) porte le meme `externalId` : on le retrouve par son
-    identifiant Mobupay.
+    `externalId` designe le paiement pretix (`external_id()`). Un second paiement
+    enregistre a part (`_record_second_payment`) porte le meme `externalId` : on le
+    retrouve par son identifiant Mobupay.
     """
     wanted = logic.external_id_of(data)
     match = _GLOBAL_ID.search(wanted)
@@ -471,17 +595,21 @@ def find_payment(event, data):
     return payment
 
 
-def verify_event(provider, raw_body, headers, testmode):
+def verify_event(provider, raw_body, headers, testmode, refetch=True):
     """Verifie la signature avec le secret de l'environnement de la commande.
 
-    Si elle echoue, le secret a pu tourner cote Mobupay, ou n'avoir jamais ete pose
-    (cle saisie alors que Mobupay etait injoignable) : on le redemande UNE fois, puis on
-    rejoue la verification. Garde anti-boucle obligatoire : l'URL est publique, et sans
-    elle n'importe qui declencherait un appel sortant a chaque requete forgee.
+    Si elle echoue, le secret a pu tourner cote Mobupay, ou n'avoir pas encore ete
+    obtenu avec la cle enregistree : on le redemande UNE fois, puis on rejoue la
+    verification. Seulement pour un paiement CONNU (`refetch`) : l'URL est publique, et
+    une requete forgee ne doit ni declencher d'appel sortant, ni epuiser la garde
+    anti-boucle au detriment des vrais webhooks.
 
-    :raises SecretUnavailable: aucun secret n'a pu etre obtenu.
+    :raises RetryLater: le secret n'a pas pu etre redemande maintenant ; le vrai
+        webhook doit etre rejoue plus tard, pas perdu.
     :raises MobupayError: signature invalide.
     """
+    if not has_signature(headers):
+        raise SignatureMissing("Signature Mobupay absente (ni V2 ni V1).")
     secret = provider.signing_secret(testmode)
     error = None
     if secret:
@@ -489,15 +617,19 @@ def verify_event(provider, raw_body, headers, testmode):
             return verify_signature(raw_body, headers, secret)
         except MobupayError as exc:
             error = exc
-
-    if provider.api_key(testmode) and _secret_refetch_allowed(provider, testmode):
-        fresh = provider.refresh_signing_secret(testmode)
-        if fresh and fresh != secret:
-            logger.info("Mobupay : secret de signature rafraîchi après un rejet.")
-            return verify_signature(raw_body, headers, fresh)
-    if error is None:
-        raise SecretUnavailable("Aucun secret de signature Mobupay disponible.")
-    raise error
+    if isinstance(error, SignatureMissing):
+        raise error
+    if not refetch or not provider.api_key(testmode):
+        raise error or MobupayError("Aucun secret de signature Mobupay disponible.")
+    if not _secret_refetch_allowed(provider, testmode):
+        raise RetryLater("Secret de signature déjà redemandé récemment.")
+    fresh = provider.refresh_signing_secret(testmode)
+    if not fresh:
+        raise RetryLater("Secret de signature indisponible (Mobupay injoignable).")
+    if fresh == secret:
+        raise error
+    logger.info("Mobupay : secret de signature rafraîchi après un rejet.")
+    return verify_signature(raw_body, headers, fresh)
 
 
 def _secret_refetch_allowed(provider, testmode):
@@ -521,13 +653,22 @@ def _secret_refetch_allowed(provider, testmode):
 
 
 def handle_event(payment, event):
-    """Applique un evenement webhook VERIFIE au paiement vise."""
+    """Applique un evenement webhook VERIFIE au paiement vise.
+
+    :raises RetryLater: l'evenement doit etre rejoue plus tard (remboursement annonce
+        avant que la capture soit vue).
+    """
     data = event.get("data") or {}
     event_id = str(event.get("id") or "")
     event_type = str(event.get("type") or "")
     if event_id and event_id in (payment.info_data.get("events") or []):
         return "duplicate"
     result = apply_data(payment, data, event_type)
+    if result == "refund_unconfirmed":
+        payment.refresh_from_db()
+        if payment.info_data.get("status") != "refunded":
+            # Retenu et acquitte, il serait perdu des que la capture arriverait.
+            raise RetryLater("Remboursement annoncé avant la capture.")
     payment.order.log_action(
         "pretix_mobupay.event",
         data={

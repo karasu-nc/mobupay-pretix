@@ -66,10 +66,22 @@ moment.
 | Qui établit les factures | pretix par défaut. Voir ci-dessous |
 | Nature de l'opération | Prestation de services par défaut (mention obligatoire des factures Mobupay) |
 | Boutique Mobupay | Facultatif. Code de la boutique (par exemple `PAITA`) si une même clé équipe plusieurs boutiques |
-| Base API | `https://api.mobupay.nc`. Ne modifier que sur instruction du support Mobupay |
 
 Les réglages communs à tous les modes de paiement de pretix (disponibilité, montants
 minimum et maximum, frais, canaux de vente) restent disponibles.
+
+L'adresse de l'API Mobupay (`https://api.mobupay.nc` par défaut) est un réglage de
+**l'instance**, pas de l'événement : seul l'administrateur du serveur peut la changer, et
+uniquement sur instruction du support Mobupay, dans `pretix.cfg` :
+
+```ini
+[mobupay]
+api_base=https://api.mobupay.nc
+```
+
+ou par la variable d'environnement `PRETIX_MOBUPAY_API_BASE`. Réglable par événement,
+elle permettrait à quiconque peut modifier les modes de paiement d'envoyer vos clés vers
+un autre serveur.
 
 ### Deux clés, une par environnement
 

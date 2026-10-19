@@ -23,7 +23,8 @@
                 {% if info.invoicing == "requested" %}
                     {% trans "Requested from Mobupay" %}
                 {% elif info.invoicing == "refused" %}
-                    {% trans "Not issued: the customer details are incomplete" %}
+                    {% trans "Not issued: Mobupay refused the invoice request" %}
+                    {% if info.invoicingError %}<br><small>{{ info.invoicingError }}</small>{% endif %}
                 {% elif info.invoicing == "pretix_invoice_exists" %}
                     {% trans "Not requested: the order already has a pretix invoice" %}
                 {% elif info.invoicing == "pretix_invoicing_active" %}

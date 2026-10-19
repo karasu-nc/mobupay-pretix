@@ -21,6 +21,8 @@ from .conftest import (
     webhook_url,
 )
 
+SECRET_URL = API + "/api/v1/webhooks/signing-secret"
+
 
 def event_body(payment, type_="payment.captured", event_id="evt_1", **data):
     body = {
@@ -81,7 +83,10 @@ def test_replayed_event_is_applied_once(client, event, open_payment):
     assert open_payment.info_data["events"] == ["evt_1"]
 
 
-def test_invalid_signature_is_refused(client, event, open_payment):
+def test_invalid_signature_is_refused(client, event, open_payment, api):
+    # Le secret est redemande une fois (il a pu tourner) : c'est bien le meme, la
+    # signature est fausse.
+    api.add("GET", SECRET_URL, json={"webhookSecret": LIVE_SECRET})
     response = post_webhook(
         client, event, event_body(open_payment), secret="whsec_faux"
     )
@@ -90,22 +95,38 @@ def test_invalid_signature_is_refused(client, event, open_payment):
     assert open_payment.state == OrderPayment.PAYMENT_STATE_CREATED
 
 
-def test_unsigned_request_is_refused(client, event, open_payment):
+def test_unverifiable_signature_is_replayed_later(client, event, open_payment, api):
+    # Mobupay injoignable au moment de redemander le secret : on ne sait pas si la
+    # signature est fausse ou le secret change. 503 : le vrai webhook sera rejoue.
+    api.add("GET", SECRET_URL, body=requests.exceptions.ConnectTimeout("t"))
+    response = post_webhook(
+        client, event, event_body(open_payment), secret="whsec_faux"
+    )
+    assert response.status_code == 503
+
+
+def test_unsigned_request_is_refused_without_calling_mobupay(
+    client, event, open_payment, api
+):
     response = post_webhook(client, event, event_body(open_payment), secret=None)
     assert response.status_code == 403
+    assert len(api.calls) == 0
 
 
 def test_get_is_not_allowed(client, event):
     assert client.get(webhook_url(event)).status_code == 405
 
 
-def test_test_mode_order_is_verified_with_the_test_secret(client, event, make_order):
+def test_test_mode_order_is_verified_with_the_test_secret(
+    client, event, make_order, api
+):
     order = make_order(testmode=True)
     with scopes_disabled():
         payment = order.payments.create(
             provider="mobupay", state="created", amount=order.total
         )
     opened(payment)
+    api.add("GET", SECRET_URL, json={"webhookSecret": TEST_SECRET})
     # Signe avec le secret de PRODUCTION : refuse pour une commande de test.
     assert (
         post_webhook(client, event, event_body(payment), LIVE_SECRET).status_code == 403
@@ -345,16 +366,22 @@ def test_refund_without_original_amount_creates_nothing(client, event, paid_paym
         assert paid_payment.refunds.count() == 0
 
 
-def test_refund_of_an_unconfirmed_payment_is_only_logged(client, event, open_payment):
-    assert (
-        post_webhook(
-            client, event, refund_body(open_payment, type_="payment.refunded")
-        ).status_code
-        == 200
-    )
+def test_refund_before_the_capture_is_replayed_until_the_capture_arrives(
+    client, event, open_payment
+):
+    # Le remboursement arrive avant la capture (webhook de capture en retard). Acquitte,
+    # il serait perdu : 503, Mobupay le rejouera.
+    body = refund_body(open_payment, refund_id="re_tot")
+    assert post_webhook(client, event, body).status_code == 503
     with scopes_disabled():
         assert open_payment.refunds.count() == 0
-    assert logs(open_payment.order, "pretix_mobupay.refund_unconfirmed")
+    open_payment.refresh_from_db()
+    assert "events" not in open_payment.info_data
+    # La capture arrive, puis le remboursement est rejoue : tout est reflete.
+    assert post_webhook(client, event, event_body(open_payment)).status_code == 200
+    assert post_webhook(client, event, body).status_code == 200
+    with scopes_disabled():
+        assert open_payment.refunds.get().amount == Decimal("5000.00")
 
 
 def test_refund_of_a_second_payment_targets_it(client, event, paid_payment):
@@ -397,7 +424,13 @@ def test_forged_requests_cannot_make_us_hammer_mobupay(
         API + "/api/v1/webhooks/signing-secret",
         json={"webhookSecret": LIVE_SECRET},
     )
+    codes = []
     for event_id in ("evt_f1", "evt_f2", "evt_f3"):
         body = event_body(open_payment, event_id=event_id)
-        assert post_webhook(client, event, body, secret="whsec_faux").status_code == 403
+        codes.append(post_webhook(client, event, body, secret="whsec_faux").status_code)
+    # Un seul appel sortant ; ensuite, la garde fait repondre « plus tard » (sans effet
+    # pour une requete forgee, et sans perte pour un vrai webhook).
+    assert codes == [403, 503, 503]
     assert len(api.calls) == 1
+    open_payment.refresh_from_db()
+    assert open_payment.state == OrderPayment.PAYMENT_STATE_CREATED
