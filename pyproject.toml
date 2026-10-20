@@ -37,8 +37,8 @@ requires = [
 
 [project.urls]
 homepage = "https://mobupay.nc"
-repository = "https://github.com/mobupay/mobupay-pretix"
-issues = "https://github.com/mobupay/mobupay-pretix/issues"
+repository = "https://github.com/karasu-nc/mobupay-pretix"
+issues = "https://github.com/karasu-nc/mobupay-pretix/issues"
 
 [tool.setuptools]
 include-package-data = true
