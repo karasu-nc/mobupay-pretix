@@ -35,6 +35,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 #: Parite fixe du franc Pacifique : 1 EUR = 119,33174 XPF.
 XPF_PER_EUR = 119.33174
 SESSION_TTL = timedelta(minutes=30)
+#: Langues de page acceptees par l'environnement de test reel le 2026-10-20 ; les autres
+#: sont refusees ici par prudence.
+VERIFIED_LANGUAGES = ("fr", "en", "de")
 
 STATE = {"payments": {}, "sessions": {}, "idempotency": {}}
 LOCK = threading.Lock()
@@ -127,6 +130,7 @@ def payment_view(payment):
         "amountCents": eur_cents(payment["amount"], payment["currency"]),
         "currency": "EUR",
         "originalCurrency": payment["currency"],
+        "languageCode": payment["languageCode"],
         "createdAt": payment["createdAt"],
     }
     if payment["currency"] != "EUR":
@@ -159,6 +163,13 @@ def create_session(key, body, idempotency_key):
             errors.append((field, "obligatoire"))
     if errors:
         return invalid(errors)
+    language = body.get("languageCode") or "fr"
+    if str(language).split("-")[0].lower() not in VERIFIED_LANGUAGES:
+        # Comme l'API reelle (recette du 2026-10-20) : le prestataire de carte refuse un
+        # code inconnu, et la creation de la session echoue.
+        return 502, {
+            "message": "Failed to create checkout session with payment provider"
+        }
     items = order.get("items")
     if items:
         total = sum(
@@ -191,6 +202,7 @@ def create_session(key, body, idempotency_key):
         "notificationUrl": body["notificationUrl"],
         "order": order,
         "email": body.get("email"),
+        "languageCode": language,
         "storeId": body.get("storeId"),
         "refunds": [],
         "createdAt": now().isoformat(),

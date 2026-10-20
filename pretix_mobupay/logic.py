@@ -329,6 +329,22 @@ def idempotency_key(external_id, fingerprint, attempt, suffix=""):
     return "pretix-%s-%s-%d%s" % (external_id, fingerprint, int(attempt), suffix)
 
 
+def page_language(locale):
+    """Langue de la page de paiement (`languageCode`) pour une commande passee dans
+    `locale`, ou None pour laisser Mobupay choisir (le francais).
+
+    Constate en recette le 2026-10-20 : Mobupay transmet ce code au prestataire de
+    carte, qui refuse un code inconnu, et la creation de la session echoue alors (HTTP
+    502). On n'envoie donc que `fr` et `en`, verifies : le francais pour une commande en
+    francais, l'anglais pour toutes les autres. Seuls les champs de carte suivent la
+    langue, le reste de la page Mobupay reste en francais.
+    """
+    base = str(locale or "").strip().lower().replace("_", "-").split("-")[0]
+    if not base:
+        return None
+    return "fr" if base == "fr" else "en"
+
+
 # ── Facturation : jamais deux factures pour une vente ─────────────────────
 
 #: Reglage « Qui etablit les factures ». `no` = pretix etablit les factures, Mobupay

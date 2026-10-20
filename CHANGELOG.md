@@ -58,3 +58,12 @@ Durcissement après une relecture indépendante du code (2026-10-20) :
   répond plus) et tournante.
 - Textes corrigés : motif réel d'un refus de facturation, commande non validée sans
   prétendre à un produit épuisé.
+
+Repris de la version d'Elias (@Eli0uce), après comparaison des deux implémentations
+(2026-10-20) :
+
+- Langue de la page de paiement transmise à Mobupay (`languageCode`) : français pour une
+  commande en français, anglais pour toutes les autres. Vérifié dans l'environnement de
+  test : seuls les champs de carte suivent la langue, et un code inconnu fait échouer la
+  création de la session (502), d'où les deux seules valeurs envoyées.
+- Checklist de recette avant la mise en ligne, dans le README.

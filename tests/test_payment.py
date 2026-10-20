@@ -74,6 +74,7 @@ def test_execute_payment_opens_a_session(provider, payment, api):
     assert request.headers["User-Agent"].startswith("Mobupay-pretix/")
     assert body["externalId"] == sync.external_id(payment)
     assert body["email"] == "client@example.nc"
+    assert body["languageCode"] == "fr"
     assert body["notificationUrl"].endswith("/mobulia/concert/mobupay/webhook/")
     assert (
         "/mobulia/concert/mobupay/return/%s/" % payment.order.code
@@ -109,6 +110,20 @@ def test_test_mode_order_uses_the_test_key(provider, make_order, api):
     assert request.headers["Authorization"] == "Bearer " + TEST_KEY
     payment.refresh_from_db()
     assert payment.info_data["testmode"] is True
+
+
+def test_payment_page_language_follows_the_order(provider, make_order, api):
+    order = make_order()
+    with scopes_disabled():
+        order.locale = "de-informal"
+        order.save(update_fields=["locale"])
+        payment = order.payments.create(
+            provider="mobupay", state="created", amount=order.total
+        )
+    api.add("POST", SESSIONS, json=session_body())
+    execute(provider, payment)
+    _request, body = sent(api)
+    assert body["languageCode"] == "en"
 
 
 def test_store_id_is_a_top_level_field(provider, payment, api, event):

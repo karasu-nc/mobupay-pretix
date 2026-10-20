@@ -131,6 +131,9 @@ Tout est déduit de la commande : **vous n'avez aucun champ à remplir.**
   Nouvelle-Calédonie, « TVA » en France. Aucune table par pays.
 - Les **frais** (service, paiement, envoi), chacun sur sa ligne.
 - Les **coordonnées du client**, depuis l'adresse de facturation de la commande.
+- La **langue** de la commande, pour la page de paiement : français pour une commande en
+  français, anglais pour toutes les autres. Pour l'instant, seuls les champs de carte de
+  la page Mobupay en tiennent compte.
 
 Les billets gratuits sont omis : une ligne à zéro serait une anomalie sur une facture.
 
@@ -182,7 +185,7 @@ apparaît aussi dans pretix, comme remboursement externe à traiter.
 Rien n'est transmis tant qu'aucun paiement n'est lancé. Pour chaque paiement :
 
 - toujours, car nécessaires à l'encaissement : la référence de la commande, son montant,
-  sa devise et l'adresse e-mail du client ;
+  sa devise et l'adresse e-mail du client, ainsi que sa langue pour la page de paiement ;
 - si « Détail de la commande » est actif : les billets et frais, leur libellé, leur
   quantité, leur prix et leurs taxes ;
 - si « Coordonnées du client » est actif : le nom, l'adresse de facturation et le
@@ -193,6 +196,50 @@ page hébergée de Mobupay. Lors d'un effacement de données personnelles dans p
 plugin ne garde que les références techniques Mobupay du paiement.
 
 Politique de confidentialité : https://mobupay.nc/privacy
+
+---
+
+## Recette avant la mise en ligne
+
+À dérouler sur une instance joignable depuis internet en HTTPS, seule façon de recevoir
+les webhooks de Mobupay, avec la boutique en mode test et la clé `sk_test_`.
+
+Configuration :
+
+- [ ] Après enregistrement, « Vérifier la connexion » confirme l'environnement de test
+  et le secret de signature.
+- [ ] Une clé `sk_test_` saisie dans le champ de production est refusée, et inversement.
+
+Paiement :
+
+- [ ] Commande en XPF, page Mobupay (bandeau TEST), carte de test : la commande est
+  payée dès le retour sur la billetterie.
+- [ ] Même parcours en fermant l'onglet juste après le paiement : la commande se
+  confirme par le webhook, sans retour du client.
+- [ ] Carte refusée, puis nouvel essai depuis la commande : un seul paiement encaissé.
+- [ ] Abandon sur la page Mobupay : le client retrouve sa commande avec un message clair
+  et peut payer à nouveau.
+- [ ] Retour arrière pendant le paiement : la même page Mobupay est reprise, pas une
+  seconde.
+- [ ] Commande passée en anglais : les champs de carte sont en anglais.
+- [ ] Achat depuis le widget pretix intégré à un site : la page de paiement s'ouvre
+  hors du cadre.
+
+Remboursement :
+
+- [ ] Remboursement partiel, puis du reste, depuis pretix : montants justes chez Mobupay.
+- [ ] Remboursement depuis l'espace marchand Mobupay : il apparaît dans pretix comme
+  remboursement externe, y compris boutique hors ligne.
+
+Facturation, si Mobupay établit les factures :
+
+- [ ] La facture Mobupay porte les billets, la TGC et les frais, et pretix n'en émet
+  aucune.
+
+Mise en ligne :
+
+- [ ] Clé `sk_live_` renseignée : pretix ne signale plus Mobupay avant la mise en ligne.
+- [ ] Un paiement réel de faible montant, puis son remboursement.
 
 ---
 

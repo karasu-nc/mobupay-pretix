@@ -738,6 +738,9 @@ class Mobupay(BasePaymentProvider):
         }
         if order.email:
             payload["email"] = order.email
+        language = logic.page_language(order.locale or self.event.settings.locale)
+        if language:
+            payload["languageCode"] = language
         # Boutique emettrice : champ de PREMIER NIVEAU, surtout PAS dans `order`, dont le
         # schema supprime les cles inconnues en silence.
         store_id = (self.settings.get("store_id") or "").strip()

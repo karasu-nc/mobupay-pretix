@@ -157,6 +157,25 @@ def test_idempotency_key():
     )
 
 
+@pytest.mark.parametrize(
+    "locale,expected",
+    [
+        ("fr", "fr"),
+        ("FR", "fr"),
+        ("fr_CA", "fr"),
+        ("en", "en"),
+        # Un code inconnu du prestataire de carte ferait echouer la session : toute
+        # autre langue part en anglais.
+        ("de-informal", "en"),
+        ("zh-hans", "en"),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_page_language(locale, expected):
+    assert logic.page_language(locale) == expected
+
+
 def test_invoicing_disabled_by_default():
     assert logic.invoicing_request("no", "SERVICES", "False", False) == (None, None)
 
