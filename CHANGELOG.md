@@ -67,3 +67,17 @@ Repris de la version d'Elias (@Eli0uce), après comparaison des deux implémenta
   test : seuls les champs de carte suivent la langue, et un code inconnu fait échouer la
   création de la session (502), d'où les deux seules valeurs envoyées.
 - Checklist de recette avant la mise en ligne, dans le README.
+
+Mode plateforme, pour une instance pretix mutualisée (2026-10) :
+
+- Un seul compte Mobupay pour toute l'instance : clés `api_key_live` / `api_key_test`
+  dans la section `[mobupay]` de `pretix.cfg` (ou `PRETIX_MOBUPAY_API_KEY_LIVE` /
+  `_TEST`). Les organisateurs ne saisissent ni ne voient plus aucune clé.
+- Une boutique Mobupay par organisateur, surchargeable par événement, attribuée par un
+  administrateur de l'instance : page « Boutiques Mobupay » (session administrateur) ou
+  commande `mobupay_store`. Chaque changement est journalisé.
+- Jamais de repli sur la boutique par défaut du compte : sans boutique attribuée, Mobupay
+  n'est pas proposé (et pretix le signale avant la mise en ligne) ; une session ouverte
+  sur une autre boutique que celle attendue fait échouer le paiement sans rediriger le
+  client.
+- Simulateur : la boutique est renvoyée dans les sessions, paiements et webhooks.

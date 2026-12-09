@@ -8,7 +8,10 @@ cle de l'organisateur : elle ne peut rien forger.
 
 import json
 import logging
+from django import forms
 from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -18,13 +21,17 @@ from django.views import View
 from django.views.decorators.clickjacking import xframe_options_exempt
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
+from django.views.generic import FormView
 from pretix.base.models import Order
 from pretix.base.services.locking import LockTimeoutException
-from pretix.control.permissions import EventPermissionRequiredMixin
+from pretix.control.permissions import (
+    AdministratorPermissionRequiredMixin,
+    EventPermissionRequiredMixin,
+)
 from pretix.helpers.http import redirect_to_url
 from pretix.multidomain.urlreverse import eventreverse
 
-from . import logic, sync
+from . import logic, platform, sync
 from .client import MobupayError
 from .payment import RETURN_TAG
 
@@ -213,3 +220,75 @@ class VerifyConnectionView(EventPermissionRequiredMixin, View):
         for level, text in provider.verify_connection():
             getattr(messages, level)(request, text)
         return redirect(target)
+
+
+class StoreForm(forms.Form):
+    """Boutique de l'organisateur et surcharges par evenement."""
+
+    def __init__(self, *args, organizer, events, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.events = list(events)
+        self.fields["store"] = forms.CharField(
+            label=_("Mobupay store"),
+            required=False,
+            initial=platform.organizer_store(organizer),
+            validators=[_store_validator],
+        )
+        for event in self.events:
+            self.fields["event_%d" % event.pk] = forms.CharField(
+                label=str(event.name),
+                help_text=event.slug,
+                required=False,
+                initial=platform.event_override(event),
+                validators=[_store_validator],
+            )
+
+    @property
+    def event_fields(self):
+        return [self["event_%d" % event.pk] for event in self.events]
+
+
+def _store_validator(value):
+    try:
+        platform.normalize(value)
+    except ValueError:
+        raise ValidationError(
+            _(
+                "Enter the code (for example PAITA) or the identifier (sto_…) of the "
+                "store, as shown in the Mobupay merchant area."
+            )
+        )
+
+
+class StoreView(AdministratorPermissionRequiredMixin, FormView):
+    """Attribution des boutiques Mobupay : equipe de l'instance seulement (session
+    administrateur), jamais l'organisateur, qui pourrait sinon encaisser sur la
+    boutique d'un autre."""
+
+    template_name = "pretix_mobupay/stores.html"
+    form_class = StoreForm
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["organizer"] = self.request.organizer
+        kwargs["events"] = self.request.organizer.events.order_by("-date_from", "slug")
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["platform_mode"] = platform.enabled()
+        ctx["events"] = ctx["form"].events
+        return ctx
+
+    def form_valid(self, form):
+        user = self.request.user
+        with transaction.atomic():
+            platform.set_organizer_store(
+                self.request.organizer, form.cleaned_data["store"], user=user
+            )
+            for event in form.events:
+                platform.set_event_store(
+                    event, form.cleaned_data["event_%d" % event.pk], user=user
+                )
+        messages.success(self.request, _("Your changes have been saved."))
+        return redirect(self.request.path)

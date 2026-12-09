@@ -105,6 +105,45 @@ confirmations de paiement. L'adresse de notification est affichée dans les rég
 est transmise avec chaque paiement, vous n'avez rien à enregistrer dans votre espace
 marchand.
 
+### Instance mutualisée : un compte, une boutique par organisateur
+
+Sur une instance qui héberge plusieurs organisateurs (par exemple une billetterie
+partagée), l'équipe qui gère le serveur peut encaisser pour tous avec **un seul compte
+Mobupay**, découpé en **une boutique par organisateur**. Ce mode s'active dès que les clés
+d'instance sont renseignées dans `pretix.cfg` :
+
+```ini
+[mobupay]
+api_key_live=sk_live_…
+api_key_test=sk_test_…
+```
+
+ou par `PRETIX_MOBUPAY_API_KEY_LIVE` / `PRETIX_MOBUPAY_API_KEY_TEST` (ou
+`FILE__PRETIX_MOBUPAY_API_KEY_LIVE` pour lire un fichier secret). Dans ce mode :
+
+- les organisateurs ne saisissent ni ne voient aucune clé ; leurs réglages indiquent la
+  boutique sur laquelle ils encaissent ;
+- un **administrateur de l'instance** attribue la boutique de chaque organisateur, avec
+  une surcharge possible par événement : bouton **« Attribuer les boutiques Mobupay »**
+  dans les réglages Mobupay (session administrateur active), ou en ligne de commande :
+
+  ```sh
+  python -m pretix mobupay_store <organisateur>                  # affiche
+  python -m pretix mobupay_store <organisateur> PAITA            # attribue
+  python -m pretix mobupay_store <organisateur> NOUMEA --event e # surcharge un événement
+  python -m pretix mobupay_store <organisateur> --clear          # retire
+  ```
+
+  Le code (ou l'identifiant `sto_…`) est celui de la boutique créée dans l'espace
+  marchand Mobupay. Chaque changement est inscrit au journal de l'organisateur ;
+- **jamais de repli sur la boutique par défaut du compte** : sans boutique attribuée,
+  Mobupay n'est pas proposé aux clients de l'organisateur, et pretix le signale avant la
+  mise en ligne. Si Mobupay ouvre la session sur une autre boutique que celle attendue, le
+  paiement échoue sans que le client soit redirigé.
+
+Le réglage « Boutique Mobupay » d'un événement est alors ignoré : seul l'administrateur de
+l'instance décide où l'argent est encaissé.
+
 ### Qui établit les factures
 
 Une vente ne porte jamais deux factures. Choisissez :

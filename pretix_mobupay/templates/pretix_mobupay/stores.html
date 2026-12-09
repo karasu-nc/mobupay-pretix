@@ -1,0 +1,39 @@
+{% extends "pretixcontrol/organizers/base.html" %}
+{% load i18n %}
+{% load bootstrap3 %}
+{% block title %}{% trans "Mobupay stores" %}{% endblock %}
+{% block inner %}
+    <h1>{% trans "Mobupay stores" %}</h1>
+    <p>{% blocktrans trimmed %}
+        Every organizer collects its Mobupay payments on its own store of the instance's Mobupay account. Create the
+        store in the Mobupay merchant area, then enter its code (for example PAITA) or its identifier (sto_…) here.
+        Without a store, Mobupay is not offered to the customers of this organizer.
+    {% endblocktrans %}</p>
+    {% if not platform_mode %}
+        <div class="alert alert-warning">{% blocktrans trimmed %}
+            No instance API key is configured (section [mobupay] of pretix.cfg): every event uses its own keys and
+            the stores below are not used.
+        {% endblocktrans %}</div>
+    {% endif %}
+    <form method="post" class="form-horizontal">
+        {% csrf_token %}
+        <fieldset>
+            <legend>{% trans "Organizer" %}</legend>
+            {% bootstrap_field form.store layout="horizontal" %}
+        </fieldset>
+        {% if events %}
+            <fieldset>
+                <legend>{% trans "Events" %}</legend>
+                <p class="help-block">{% blocktrans trimmed %}
+                    Leave empty for an event to use the store of the organizer.
+                {% endblocktrans %}</p>
+                {% for field in form.event_fields %}
+                    {% bootstrap_field field layout="horizontal" %}
+                {% endfor %}
+            </fieldset>
+        {% endif %}
+        <div class="form-group submit-group">
+            <button type="submit" class="btn btn-primary btn-save">{% trans "Save" %}</button>
+        </div>
+    </form>
+{% endblock %}

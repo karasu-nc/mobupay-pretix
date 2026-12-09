@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-19 23:30+0000\n"
+"POT-Creation-Date: 2026-12-10 08:39+1100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -43,6 +43,12 @@ msgstr ""
 #: order_builder.py
 #, python-format
 msgid "Quantity: %s"
+msgstr ""
+
+#: payment.py templates/pretix_mobupay/settings_content.html
+msgid ""
+"No Mobupay store has been assigned to this organizer yet: Mobupay is not "
+"offered to your customers. Contact the team running this pretix instance."
 msgstr ""
 
 #: payment.py
@@ -144,7 +150,7 @@ msgid ""
 "provision of services."
 msgstr ""
 
-#: payment.py
+#: payment.py views.py
 msgid "Mobupay store"
 msgstr ""
 
@@ -179,6 +185,11 @@ msgstr ""
 msgid ""
 "Mobupay refused this key. Check that you copied it entirely and that it has "
 "not been revoked."
+msgstr ""
+
+#: payment.py
+#, python-format
+msgid "Payments are collected on the Mobupay store %(store)s."
 msgstr ""
 
 #: payment.py
@@ -366,6 +377,13 @@ msgstr ""
 
 #: signals.py
 msgid ""
+"Mobupay is enabled, but no Mobupay store has been assigned to this organizer "
+"yet: it will not be offered to your customers. Contact the team running this "
+"pretix instance."
+msgstr ""
+
+#: signals.py
+msgid ""
 "Mobupay is enabled, but no live API key is configured: it will not be "
 "offered to your customers."
 msgstr ""
@@ -435,6 +453,15 @@ msgstr ""
 #: signals.py
 #, python-brace-format
 msgid "Mobupay notification: {status}."
+msgstr ""
+
+#: signals.py
+#, python-brace-format
+msgid "Mobupay store set to {store}."
+msgstr ""
+
+#: signals.py
+msgid "Mobupay store removed."
 msgstr ""
 
 #: templates/pretix_mobupay/checkout_payment_confirm.html
@@ -579,6 +606,17 @@ msgid ""
 msgstr ""
 
 #: templates/pretix_mobupay/settings_content.html
+#, python-format
+msgid ""
+"The API key is provided by the team running this pretix instance. Payments "
+"are collected on the Mobupay store <strong>%(store)s</strong>."
+msgstr ""
+
+#: templates/pretix_mobupay/settings_content.html
+msgid "Assign Mobupay stores"
+msgstr ""
+
+#: templates/pretix_mobupay/settings_content.html
 msgid "Notification URL"
 msgstr ""
 
@@ -596,6 +634,40 @@ msgstr ""
 msgid ""
 "Checks your API keys with Mobupay and fetches the webhook signing secrets. "
 "Changes that are not saved yet are not taken into account."
+msgstr ""
+
+#: templates/pretix_mobupay/stores.html
+msgid "Mobupay stores"
+msgstr ""
+
+#: templates/pretix_mobupay/stores.html
+msgid ""
+"Every organizer collects its Mobupay payments on its own store of the "
+"instance's Mobupay account. Create the store in the Mobupay merchant area, "
+"then enter its code (for example PAITA) or its identifier (sto_…) here. "
+"Without a store, Mobupay is not offered to the customers of this organizer."
+msgstr ""
+
+#: templates/pretix_mobupay/stores.html
+msgid ""
+"No instance API key is configured (section [mobupay] of pretix.cfg): every "
+"event uses its own keys and the stores below are not used."
+msgstr ""
+
+#: templates/pretix_mobupay/stores.html
+msgid "Organizer"
+msgstr ""
+
+#: templates/pretix_mobupay/stores.html
+msgid "Events"
+msgstr ""
+
+#: templates/pretix_mobupay/stores.html
+msgid "Leave empty for an event to use the store of the organizer."
+msgstr ""
+
+#: templates/pretix_mobupay/stores.html
+msgid "Save"
 msgstr ""
 
 #: views.py
@@ -617,4 +689,14 @@ msgstr ""
 
 #: views.py
 msgid "The Mobupay plugin is not active for this event."
+msgstr ""
+
+#: views.py
+msgid ""
+"Enter the code (for example PAITA) or the identifier (sto_…) of the store, "
+"as shown in the Mobupay merchant area."
+msgstr ""
+
+#: views.py
+msgid "Your changes have been saved."
 msgstr ""

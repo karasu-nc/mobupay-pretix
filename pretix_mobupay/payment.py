@@ -44,7 +44,7 @@ from pretix.base.views.redirect import safelink
 from pretix.helpers import OF_SELF
 from pretix.multidomain.urlreverse import build_absolute_uri
 
-from . import __version__, logic, order_builder, sync
+from . import __version__, logic, order_builder, platform, sync
 from .client import DEFAULT_API_BASE, MobupayClient, MobupayError
 from .order_payload import to_minor_units
 
@@ -66,6 +66,26 @@ ALERT_CSS = {
     "warning": "warning",
     "error": "danger",
 }
+
+
+NO_STORE_MESSAGE = _(
+    "No Mobupay store has been assigned to this organizer yet: Mobupay is not offered "
+    "to your customers. Contact the team running this pretix instance."
+)
+
+
+def _store_label(store):
+    """Code (a defaut identifiant) de la boutique renvoyee par Mobupay, ou ""."""
+    if not isinstance(store, dict):
+        return ""
+    return str(store.get("code") or store.get("id") or "").strip()
+
+
+def _store_id(store):
+    """Identifiant (`sto_…`) de la boutique renvoyee par Mobupay, ou ""."""
+    if not isinstance(store, dict):
+        return ""
+    return str(store.get("id") or "").strip()
 
 
 def configured_api_base():
@@ -113,7 +133,7 @@ class Mobupay(BasePaymentProvider):
         hors du formulaire (API de pretix, copie d'evenement, base modifiee a la main).
         """
         name = "api_key_test" if testmode else "api_key_live"
-        key = (self.settings.get(name) or "").strip()
+        key = self.configured_key(testmode)
         if key and not logic.key_matches_mode(key, testmode):
             logger.error(
                 "Mobupay : la clé enregistrée en %s n'est pas une clé de cet "
@@ -123,6 +143,34 @@ class Mobupay(BasePaymentProvider):
             )
             return ""
         return key
+
+    @property
+    def platform_mode(self):
+        """Cle de l'instance configuree : voir `platform`."""
+        return platform.enabled()
+
+    def configured_key(self, testmode):
+        """Cle enregistree pour cet environnement, sans controle : celle de l'instance
+        en mode plateforme (les cles de l'evenement sont alors ignorees), sinon celle
+        de l'evenement."""
+        if self.platform_mode:
+            return platform.instance_key(testmode)
+        env = "test" if testmode else "live"
+        return (self.settings.get("api_key_" + env) or "").strip()
+
+    def store(self):
+        """Boutique Mobupay de l'evenement : en mode plateforme, celle attribuee par
+        l'equipe de l'instance ("" si aucune) ; sinon le reglage de l'evenement."""
+        if self.platform_mode:
+            return platform.event_store(self.event)
+        return (self.settings.get("store_id") or "").strip()
+
+    def ready(self, testmode):
+        """Peut-on encaisser dans cet environnement ? Une cle, et en mode plateforme
+        une boutique : sans elle, jamais de repli sur la boutique par defaut."""
+        if not self.api_key(testmode):
+            return False
+        return bool(self.store()) or not self.platform_mode
 
     def client(self, testmode, timeout=None):
         key = self.api_key(testmode)
@@ -165,8 +213,7 @@ class Mobupay(BasePaymentProvider):
         cours de validation, il va dans un emplacement d'attente : il ne vaudra que si
         cette cle est enregistree, et n'ecrase jamais le secret de la cle en place.
         """
-        env = "test" if testmode else "live"
-        stored_key = (self.settings.get("api_key_" + env) or "").strip()
+        stored_key = self.configured_key(testmode)
         slot = self._secret_setting(testmode)
         if key.strip() != stored_key:
             slot += "_pending"
@@ -201,7 +248,7 @@ class Mobupay(BasePaymentProvider):
         """
         env = "test" if testmode else "live"
         if key is None:
-            key = (self.settings.get("api_key_" + env) or "").strip()
+            key = self.configured_key(testmode)
         result = {"status": "missing", "message": "", "checked_at": now().isoformat()}
         if key:
             result["key"] = key_fingerprint(key)
@@ -225,7 +272,7 @@ class Mobupay(BasePaymentProvider):
     def stored_check(self, testmode):
         """Resultat de la derniere verification de la cle ENREGISTREE, ou None."""
         env = "test" if testmode else "live"
-        key = (self.settings.get("api_key_" + env) or "").strip()
+        key = self.configured_key(testmode)
         if not key:
             return {"status": "missing"}
         stored = self.settings.get("check_" + env, as_type=dict) or {}
@@ -313,6 +360,11 @@ class Mobupay(BasePaymentProvider):
             required=False,
         )
         fields.update(base)
+        if self.platform_mode:
+            # Cle de l'instance, boutique attribuee par l'equipe de l'instance : rien
+            # a saisir ici, et rien que l'organisateur puisse detourner.
+            del fields["api_key_live"], fields["api_key_test"]
+            return fields
         fields["store_id"] = forms.CharField(
             label=_("Mobupay store"),
             help_text=_(
@@ -348,6 +400,15 @@ class Mobupay(BasePaymentProvider):
                 "sale: set that option to “Do not generate invoices” or “Only manually "
                 "in admin panel”, or let pretix issue your invoices."
             )
+        if self.platform_mode:
+            if errors:
+                raise ValidationError(errors)
+            # Premiere activation : recupere le secret de signature avec la cle de
+            # l'instance. Un echec ne bloque pas l'enregistrement (voir plus haut).
+            for testmode in (False, True):
+                if self.configured_key(testmode) and not self.stored_check(testmode):
+                    self.check_key(testmode)
+            return cleaned_data
         keys = {
             env: self._submitted_key(cleaned_data, prefix + "api_key_" + env, env)
             for env in ("live", "test")
@@ -391,6 +452,9 @@ class Mobupay(BasePaymentProvider):
         return template.render(
             {
                 "request": request,
+                "platform_mode": self.platform_mode,
+                "store": self.store(),
+                "store_url": self._store_admin_url(request),
                 "currency": self.event.currency,
                 "currency_supported": self._currency_supported(),
                 "checks": checks,
@@ -408,6 +472,21 @@ class Mobupay(BasePaymentProvider):
                     },
                 ),
             }
+        )
+
+    def _store_admin_url(self, request):
+        """Page d'attribution de la boutique, pour l'equipe de l'instance seulement."""
+        user = getattr(request, "user", None)
+        if not (
+            self.platform_mode
+            and user is not None
+            and user.is_authenticated
+            and user.has_active_staff_session(request.session.session_key)
+        ):
+            return ""
+        return reverse(
+            "plugins:pretix_mobupay:store",
+            kwargs={"organizer": self.event.organizer.slug},
         )
 
     def verify_connection(self):
@@ -429,12 +508,24 @@ class Mobupay(BasePaymentProvider):
             )
         for testmode in (False, True):
             report.append(describe_check(testmode, self.check_key(testmode)))
+        if self.platform_mode:
+            report.append(self._store_state())
         warning = url_warning(self.webhook_url())
         if warning:
             report.append(("warning", warning))
         if self.settings.get("invoicing") in logic.INVOICING_BY_MOBUPAY:
             report.append(self._billing_state())
         return report
+
+    def _store_state(self):
+        store = self.store()
+        if not store:
+            return ("error", str(NO_STORE_MESSAGE))
+        return (
+            "success",
+            gettext("Payments are collected on the Mobupay store %(store)s.")
+            % {"store": store},
+        )
 
     def _billing_state(self):
         """Etat du module Facturation Mobupay, en UN message (regle des connecteurs :
@@ -515,14 +606,14 @@ class Mobupay(BasePaymentProvider):
         return (
             super().is_allowed(request, total)
             and self._currency_supported()
-            and bool(self.api_key(self.event.testmode))
+            and self.ready(self.event.testmode)
         )
 
     def order_change_allowed(self, order, request=None):
         return (
             super().order_change_allowed(order, request=request)
             and self._currency_supported()
-            and bool(self.api_key(order.testmode))
+            and self.ready(order.testmode)
         )
 
     @property
@@ -579,7 +670,8 @@ class Mobupay(BasePaymentProvider):
         if not self._currency_supported():
             raise PaymentException(_("Mobupay only accepts payments in EUR and XPF."))
         client = self.client(order.testmode)
-        if client is None:
+        store = self.store()
+        if client is None or (self.platform_mode and not store):
             raise PaymentException(
                 _(
                     "This payment method is currently not available. Please choose "
@@ -635,6 +727,37 @@ class Mobupay(BasePaymentProvider):
                 )
             )
 
+        if self.platform_mode and not platform.store_matches(
+            store, session.get("store"), strict=True
+        ):
+            # La cle a encaisse ailleurs que sur la boutique demandee (cle liee a une
+            # autre boutique, storeId ignore) : le client n'est PAS envoye sur cette page,
+            # l'argent de cet organisateur se melangerait a celui d'un autre.
+            logger.error(
+                "Mobupay : session %s ouverte sur la boutique %s au lieu de %s (%s), "
+                "client non redirigé.",
+                session.get("paymentId"),
+                session.get("store"),
+                store,
+                payment.full_id,
+            )
+            payment.fail(
+                info=dict(
+                    info,
+                    attempt=attempt,
+                    error="store_mismatch",
+                    abandonedPaymentId=str(session.get("paymentId") or ""),
+                ),
+                log_data={"error": "store_mismatch", "expected": store},
+                send_mail=False,
+            )
+            raise PaymentException(
+                _(
+                    "This payment method is currently not available. Please choose "
+                    "another one or contact the organizer."
+                )
+            )
+
         recorded = sync.record_session(
             payment,
             previous_payment_id=info.get("paymentId") or "",
@@ -648,6 +771,8 @@ class Mobupay(BasePaymentProvider):
             invoicing=invoicing_state or invoicing_reason or "",
             invoicingError=invoicing_error,
             degraded=built["degraded"],
+            store=_store_label(session.get("store")) or store,
+            storeId=_store_id(session.get("store")),
         )
         if not recorded:
             # La session precedente vient d'etre reglee (webhook arrive pendant
@@ -675,7 +800,8 @@ class Mobupay(BasePaymentProvider):
             ):
                 # Mobupay injoignable : on reprend la session connue plutot que d'en
                 # ouvrir une seconde, qui pourrait etre payee en plus de la premiere.
-                return self._redirect(request, info["checkoutUrl"])
+                if self._session_on_store(payment, info, None):
+                    return self._redirect(request, info["checkoutUrl"])
             return _NEW_SESSION
         data = logic.payment_to_data(remote, sync.external_id(payment))
         transition = logic.transition(data.get("status"))
@@ -701,9 +827,34 @@ class Mobupay(BasePaymentProvider):
             transition in ("waiting", None)
             and info.get("checkoutUrl")
             and not logic.session_expired(info.get("expiresAt"))
+            and self._session_on_store(payment, info, remote.get("store"))
         ):
             return self._redirect(request, info["checkoutUrl"])
         return _NEW_SESSION
+
+    def _session_on_store(self, payment, info, remote_store):
+        """En mode plateforme, la session connue est-elle sur la boutique attendue ?
+
+        Sinon (boutique reattribuee depuis, session anterieure au mode plateforme), le
+        client n'y est pas renvoye : une nouvelle session est ouverte. Un paiement deja
+        regle sur l'ancienne session reste enregistre (relecture avant cet appel).
+        """
+        if not self.platform_mode:
+            return True
+        store = remote_store
+        if not isinstance(store, dict) or not (store.get("id") or store.get("code")):
+            store = {"id": info.get("storeId"), "code": info.get("store")}
+        if platform.store_matches(self.store(), store, strict=True):
+            return True
+        logger.warning(
+            "Mobupay : session %s de %s sur la boutique %s, attendue %s : "
+            "nouvelle session.",
+            info.get("paymentId"),
+            payment.full_id,
+            store.get("code") or store.get("id") or "?",
+            self.store(),
+        )
+        return False
 
     def _session_payload(self, payment):
         """Corps de `POST /api/v1/payments/sessions` pour ce paiement."""
@@ -743,7 +894,7 @@ class Mobupay(BasePaymentProvider):
             payload["languageCode"] = language
         # Boutique emettrice : champ de PREMIER NIVEAU, surtout PAS dans `order`, dont le
         # schema supprime les cles inconnues en silence.
-        store_id = (self.settings.get("store_id") or "").strip()
+        store_id = self.store()
         if store_id:
             payload["storeId"] = store_id
         return payload, built, reason
