@@ -3,8 +3,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: pretix-mobupay\n"
-"Report-Msgid-Bugs-To: support@mobupay.nc\n"
-"POT-Creation-Date: 2026-10-19 23:30+0000\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-10 08:39+1100\n"
 "PO-Revision-Date: 2026-10-19 23:30+0000\n"
 "Last-Translator: Mobulia Payment Solutions <support@mobupay.nc>\n"
 "Language-Team: French\n"
@@ -44,6 +44,15 @@ msgstr "Taxe"
 #, python-format
 msgid "Quantity: %s"
 msgstr "Quantité : %s"
+
+#: payment.py templates/pretix_mobupay/settings_content.html
+msgid ""
+"No Mobupay store has been assigned to this organizer yet: Mobupay is not "
+"offered to your customers. Contact the team running this pretix instance."
+msgstr ""
+"Aucune boutique Mobupay n'est encore attribuée à cet organisateur : Mobupay "
+"n'est pas proposé à vos clients. Contactez l'équipe qui gère cette instance "
+"pretix."
 
 #: payment.py
 msgctxt "mobupay"
@@ -160,7 +169,7 @@ msgstr ""
 "Mention obligatoire des factures Mobupay. L'accès à un événement est une "
 "prestation de services."
 
-#: payment.py
+#: payment.py views.py
 msgid "Mobupay store"
 msgstr "Boutique Mobupay"
 
@@ -208,6 +217,11 @@ msgid ""
 msgstr ""
 "Mobupay a refusé cette clé. Vérifiez que vous l'avez copiée en entier et "
 "qu'elle n'a pas été révoquée."
+
+#: payment.py
+#, python-format
+msgid "Payments are collected on the Mobupay store %(store)s."
+msgstr "Les paiements sont encaissés sur la boutique Mobupay %(store)s."
 
 #: payment.py
 msgid "Invoicing: no API key to check it with."
@@ -443,6 +457,16 @@ msgstr ""
 
 #: signals.py
 msgid ""
+"Mobupay is enabled, but no Mobupay store has been assigned to this organizer "
+"yet: it will not be offered to your customers. Contact the team running this "
+"pretix instance."
+msgstr ""
+"Mobupay est activé, mais aucune boutique Mobupay n'est encore attribuée à cet"
+" organisateur : il ne sera pas proposé à vos clients. Contactez l'équipe qui "
+"gère cette instance pretix."
+
+#: signals.py
+msgid ""
 "Mobupay is enabled, but no live API key is configured: it will not be offered"
 " to your customers."
 msgstr ""
@@ -503,9 +527,6 @@ msgstr ""
 " automatiquement : vérifiez-le dans votre espace marchand Mobupay."
 
 #: signals.py
-#| msgid ""
-#| "Mobupay reported a payment with a different amount. It was not confirmed "
-#| "automatically: please check it in your Mobupay merchant area."
 msgid ""
 "Mobupay reports that this payment was captured and then fully refunded before"
 " pretix could confirm it. The payment has been closed: please check it in "
@@ -527,6 +548,15 @@ msgstr ""
 #, python-brace-format
 msgid "Mobupay notification: {status}."
 msgstr "Notification Mobupay : {status}."
+
+#: signals.py
+#, python-brace-format
+msgid "Mobupay store set to {store}."
+msgstr "Boutique Mobupay définie sur {store}."
+
+#: signals.py
+msgid "Mobupay store removed."
+msgstr "Boutique Mobupay retirée."
 
 #: templates/pretix_mobupay/checkout_payment_confirm.html
 msgid ""
@@ -694,6 +724,19 @@ msgstr ""
 " aucune, pour qu'une vente ne porte jamais deux factures."
 
 #: templates/pretix_mobupay/settings_content.html
+#, python-format
+msgid ""
+"The API key is provided by the team running this pretix instance. Payments "
+"are collected on the Mobupay store <strong>%(store)s</strong>."
+msgstr ""
+"La clé API est fournie par l'équipe qui gère cette instance pretix. Les "
+"paiements sont encaissés sur la boutique Mobupay <strong>%(store)s</strong>."
+
+#: templates/pretix_mobupay/settings_content.html
+msgid "Assign Mobupay stores"
+msgstr "Attribuer les boutiques Mobupay"
+
+#: templates/pretix_mobupay/settings_content.html
 msgid "Notification URL"
 msgstr "Adresse de notification"
 
@@ -718,6 +761,49 @@ msgstr ""
 "des webhooks. Les modifications non enregistrées ne sont pas prises en "
 "compte."
 
+#: templates/pretix_mobupay/stores.html
+msgid "Mobupay stores"
+msgstr "Boutiques Mobupay"
+
+#: templates/pretix_mobupay/stores.html
+msgid ""
+"Every organizer collects its Mobupay payments on its own store of the "
+"instance's Mobupay account. Create the store in the Mobupay merchant area, "
+"then enter its code (for example PAITA) or its identifier (sto_…) here. "
+"Without a store, Mobupay is not offered to the customers of this organizer."
+msgstr ""
+"Chaque organisateur encaisse ses paiements Mobupay sur sa propre boutique du "
+"compte Mobupay de l'instance. Créez la boutique dans l'espace marchand "
+"Mobupay, puis saisissez ici son code (par exemple PAITA) ou son identifiant "
+"(sto_…). Sans boutique, Mobupay n'est pas proposé aux clients de cet "
+"organisateur."
+
+#: templates/pretix_mobupay/stores.html
+msgid ""
+"No instance API key is configured (section [mobupay] of pretix.cfg): every "
+"event uses its own keys and the stores below are not used."
+msgstr ""
+"Aucune clé API d'instance n'est configurée (section [mobupay] de pretix.cfg) "
+": chaque événement utilise ses propres clés et les boutiques ci-dessous ne "
+"sont pas utilisées."
+
+#: templates/pretix_mobupay/stores.html
+msgid "Organizer"
+msgstr "Organisateur"
+
+#: templates/pretix_mobupay/stores.html
+msgid "Events"
+msgstr "Événements"
+
+#: templates/pretix_mobupay/stores.html
+msgid "Leave empty for an event to use the store of the organizer."
+msgstr ""
+"Laisser vide pour qu'un événement utilise la boutique de l'organisateur."
+
+#: templates/pretix_mobupay/stores.html
+msgid "Save"
+msgstr "Enregistrer"
+
 #: views.py
 msgid ""
 "Mobupay has not confirmed your payment yet. Your order will be updated as "
@@ -733,9 +819,6 @@ msgstr ""
 "commande."
 
 #: views.py
-#| msgid ""
-#| "We received your payment but could not confirm your order, as one of the "
-#| "products you ordered is sold out. Please contact the organizer."
 msgid ""
 "We received your payment, but your order could not be confirmed automatically"
 " (for example because a product is sold out or the payment deadline has "
@@ -748,3 +831,15 @@ msgstr ""
 #: views.py
 msgid "The Mobupay plugin is not active for this event."
 msgstr "Le plugin Mobupay n'est pas activé pour cet événement."
+
+#: views.py
+msgid ""
+"Enter the code (for example PAITA) or the identifier (sto_…) of the store, as"
+" shown in the Mobupay merchant area."
+msgstr ""
+"Saisissez le code (par exemple PAITA) ou l'identifiant (sto_…) de la "
+"boutique, tel qu'affiché dans l'espace marchand Mobupay."
+
+#: views.py
+msgid "Your changes have been saved."
+msgstr "Vos modifications ont été enregistrées."

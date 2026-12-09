@@ -1,6 +1,10 @@
 from django.dispatch import receiver
 from django.utils.translation import gettext_lazy as _
-from pretix.base.logentrytypes import OrderLogEntryType, log_entry_types
+from pretix.base.logentrytypes import (
+    LogEntryType,
+    OrderLogEntryType,
+    log_entry_types,
+)
 from pretix.base.settings import settings_hierarkey
 from pretix.base.signals import (
     event_live_issues,
@@ -38,6 +42,12 @@ def live_issues(sender, **kwargs):
         return _(
             "Mobupay is enabled, but it only collects payments in EUR and XPF: it will "
             "not be offered to your customers."
+        )
+    if provider.platform_mode and not provider.store():
+        return _(
+            "Mobupay is enabled, but no Mobupay store has been assigned to this "
+            "organizer yet: it will not be offered to your customers. Contact the team "
+            "running this pretix instance."
         )
     if not provider.api_key(testmode=False):
         return _(
@@ -100,6 +110,21 @@ class MobupayEventLogEntryType(OrderLogEntryType):
 
 
 log_entry_types.register(MobupayEventLogEntryType())
+
+
+class MobupayStoreLogEntryType(LogEntryType):
+    """Boutique attribuee ou retiree par l'equipe de l'instance (organisateur ou
+    evenement)."""
+
+    action_type = "pretix_mobupay.store_changed"
+
+    def display(self, logentry, data):
+        if data.get("store"):
+            return _("Mobupay store set to {store}.").format(store=data["store"])
+        return _("Mobupay store removed.")
+
+
+log_entry_types.register(MobupayStoreLogEntryType())
 
 # Le moyen de paiement s'installe DESACTIVE (`_enabled` vaut faux par defaut) : il ne
 # doit jamais arriver pret a encaisser. Le detail de commande et les coordonnees du

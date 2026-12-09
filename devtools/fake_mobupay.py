@@ -82,6 +82,7 @@ def send_webhook(payment, event_type, extra=None):
         "grossAmount": payment["amount"],
         "originalCurrency": payment["currency"],
         "order": {"reference": payment["reference"]},
+        "store": payment["store"],
     }
     data.update(extra or {})
     event = {
@@ -132,6 +133,7 @@ def payment_view(payment):
         "originalCurrency": payment["currency"],
         "languageCode": payment["languageCode"],
         "createdAt": payment["createdAt"],
+        "store": payment["store"],
     }
     if payment["currency"] != "EUR":
         body["originalAmount"] = str(payment["amount"])
@@ -204,6 +206,7 @@ def create_session(key, body, idempotency_key):
         "email": body.get("email"),
         "languageCode": language,
         "storeId": body.get("storeId"),
+        "store": store_of(body.get("storeId")),
         "refunds": [],
         "createdAt": now().isoformat(),
         "expiresAt": (now() + SESSION_TTL).isoformat(),
@@ -217,11 +220,21 @@ def create_session(key, body, idempotency_key):
         "token": secrets.token_hex(8),
         "status": "pending",
         "expiresAt": payment["expiresAt"],
+        "store": payment["store"],
     }
     if idempotency_key:
         STATE["idempotency"][(key, idempotency_key)] = response
     print("[session]", payment_id, money(amount, order["currency"]), order["reference"])
     return 201, response
+
+
+def store_of(store_id):
+    """Boutique du compte : `storeId` donne (code ou `sto_…`), sinon celle par defaut."""
+    store_id = (store_id or "").strip() or "DEFAULT"
+    if store_id.lower().startswith("sto_"):
+        return {"id": store_id, "code": "", "name": store_id}
+    code = store_id.upper()
+    return {"id": "sto_" + code.lower(), "code": code, "name": "Boutique " + code}
 
 
 def refund(payment, amount, reason, source):

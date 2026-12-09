@@ -13,6 +13,25 @@
             carries two invoices.
         {% endblocktrans %}</div>
     {% endif %}
+    {% if platform_mode %}
+        {% if store %}
+            <div class="alert alert-info">{% blocktrans trimmed %}
+                The API key is provided by the team running this pretix instance. Payments are collected on the
+                Mobupay store <strong>{{ store }}</strong>.
+            {% endblocktrans %}</div>
+        {% else %}
+            <div class="alert alert-danger">{% blocktrans trimmed %}
+                No Mobupay store has been assigned to this organizer yet: Mobupay is not offered to your customers.
+                Contact the team running this pretix instance.
+            {% endblocktrans %}</div>
+        {% endif %}
+        {% if store_url %}
+            <p><a href="{{ store_url }}" class="btn btn-default">
+                <span class="fa fa-shopping-bag"></span>
+                {% trans "Assign Mobupay stores" %}
+            </a></p>
+        {% endif %}
+    {% endif %}
     {% for check in checks %}
         <div class="alert alert-{{ check.css }}">{{ check.message }}</div>
     {% endfor %}

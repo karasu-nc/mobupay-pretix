@@ -1,7 +1,7 @@
 from django.urls import include, re_path
 from pretix.multidomain import event_url
 
-from .views import ReturnView, VerifyConnectionView, webhook
+from .views import ReturnView, StoreView, VerifyConnectionView, webhook
 
 # `require_live=False` : une notification, ou le retour d'un client qui vient de payer,
 # doivent aboutir meme si la boutique a ete mise hors ligne entre-temps.
@@ -27,5 +27,10 @@ urlpatterns = [
         r"^control/event/(?P<organizer>[^/]+)/(?P<event>[^/]+)/mobupay/verify/$",
         VerifyConnectionView.as_view(),
         name="verify",
+    ),
+    re_path(
+        r"^control/organizer/(?P<organizer>[^/]+)/mobupay/stores/$",
+        StoreView.as_view(),
+        name="store",
     ),
 ]
